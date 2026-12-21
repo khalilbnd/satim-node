@@ -1,3 +1,11 @@
+## [1.2.1](https://github.com/khalilbnd/satim-node/compare/1.2.0...1.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** apply non-breaking security fixes and in-range updates ([f58efce](https://github.com/khalilbnd/satim-node/commit/f58efce783549ac756b0fa4ac3d3edf73887131d))
+* **release:** match existing unprefixed git tags in semantic-release ([1d84820](https://github.com/khalilbnd/satim-node/commit/1d848203f231f6c963c24a49ae2ab008606f4160))
+
 # Changelog
 
 All notable changes to this project are documented in this file.

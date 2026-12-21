@@ -1,6 +1,6 @@
 {
   "name": "satim-node-sdk",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Production-grade Node.js SDK for the SATIM (Algeria) payment gateway",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
