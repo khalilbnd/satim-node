@@ -1,0 +1,131 @@
+---
+/**
+ * Process diagram: an ordered chain of boxes joined by arrows.
+ * Horizontal on wide screens, vertical on narrow ones. Rendered as an <ol>
+ * so screen readers get the sequence.
+ */
+interface Step {
+  title: string;
+  detail?: string;
+  /** Visually emphasise this node. */
+  accent?: boolean;
+}
+interface Props {
+  steps: Step[];
+  caption: string;
+  /** Force vertical layout (for long chains). */
+  vertical?: boolean;
+}
+const { steps, caption, vertical = false } = Astro.props;
+---
+
+<figure class:list={['flow', { vertical }]}>
+  <ol>
+    {
+      steps.map((s) => (
+        <li class:list={[{ accent: s.accent }]}>
+          <span class="t">{s.title}</span>
+          {s.detail && <span class="d">{s.detail}</span>}
+        </li>
+      ))
+    }
+  </ol>
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<style>
+  .flow {
+    margin: 1.75rem 0 2rem;
+  }
+  ol {
+    display: flex;
+    align-items: stretch;
+    gap: 34px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  li {
+    position: relative;
+    flex: 1 1 0;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elev);
+    min-width: 0;
+  }
+  li.accent {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -30px;
+    width: 26px;
+    height: 10px;
+    transform: translateY(-50%);
+    background:
+      linear-gradient(var(--text-3), var(--text-3)) left center / calc(100% - 6px) 1.5px no-repeat,
+      conic-gradient(from -135deg at 100% 50%, var(--text-3) 90deg, transparent 0) right center / 7px 10px no-repeat;
+  }
+  .t {
+    font-weight: 600;
+    font-size: 0.9rem;
+    line-height: 1.35;
+  }
+  .d {
+    font-size: 0.8rem;
+    color: var(--text-2);
+    line-height: 1.45;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: var(--text-3);
+    text-align: center;
+  }
+
+  .vertical ol {
+    flex-direction: column;
+    gap: 26px;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .vertical li:not(:last-child)::after {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: -23px;
+    width: 10px;
+    height: 20px;
+    transform: translateX(-50%);
+    background:
+      linear-gradient(var(--text-3), var(--text-3)) center top / 1.5px calc(100% - 6px) no-repeat,
+      conic-gradient(from 135deg at 50% 100%, var(--text-3) 90deg, transparent 0) center bottom / 10px 7px no-repeat;
+  }
+
+  @media (max-width: 760px) {
+    ol {
+      flex-direction: column;
+      gap: 26px;
+    }
+    li:not(:last-child)::after {
+      top: auto;
+      right: auto;
+      left: 50%;
+      bottom: -23px;
+      width: 10px;
+      height: 20px;
+      transform: translateX(-50%);
+      background:
+        linear-gradient(var(--text-3), var(--text-3)) center top / 1.5px calc(100% - 6px) no-repeat,
+        conic-gradient(from 135deg at 50% 100%, var(--text-3) 90deg, transparent 0) center bottom / 10px 7px no-repeat;
+    }
+  }
+</style>

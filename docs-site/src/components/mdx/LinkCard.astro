@@ -1,0 +1,53 @@
+---
+import Icon from '../Icon.astro';
+
+interface Props {
+  href: string;
+  title: string;
+}
+const { href, title } = Astro.props;
+---
+
+<a class="link-card" href={href}>
+  <span class="lc-title">{title} <Icon name="arrowRight" size={15} class="lc-arrow" /></span>
+  <span class="lc-body"><slot /></span>
+</a>
+
+<style>
+  .link-card {
+    display: grid;
+    gap: 6px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    color: var(--text);
+    text-decoration: none;
+    transition:
+      border-color 0.15s var(--ease),
+      transform 0.15s var(--ease);
+  }
+  .link-card:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .lc-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .lc-title :global(.lc-arrow) {
+    color: var(--text-3);
+    transition: transform 0.15s var(--ease);
+  }
+  .link-card:hover :global(.lc-arrow) {
+    color: var(--accent);
+    transform: translateX(2px);
+  }
+  .lc-body {
+    font-size: 0.9rem;
+    color: var(--text-2);
+    line-height: 1.5;
+  }
+</style>

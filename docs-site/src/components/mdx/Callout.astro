@@ -1,0 +1,70 @@
+---
+import Icon from '../Icon.astro';
+
+type Kind = 'note' | 'tip' | 'success' | 'warning' | 'danger';
+interface Props {
+  type?: Kind;
+  title?: string;
+}
+const { type = 'note', title } = Astro.props;
+const DEFAULTS: Record<Kind, { title: string; icon: 'info' | 'tip' | 'success' | 'warning' | 'danger' }> = {
+  note: { title: 'Note', icon: 'info' },
+  tip: { title: 'Tip', icon: 'tip' },
+  success: { title: 'Good to know', icon: 'success' },
+  warning: { title: 'Warning', icon: 'warning' },
+  danger: { title: 'Danger', icon: 'danger' },
+};
+const d = DEFAULTS[type];
+---
+
+<aside class={`callout callout-${type}`} aria-label={title ?? d.title}>
+  <p class="callout-title">
+    <Icon name={d.icon} size={17} />
+    <span>{title ?? d.title}</span>
+  </p>
+  <div class="callout-body"><slot /></div>
+</aside>
+
+<style>
+  .callout {
+    --c: var(--info);
+    --c-soft: var(--info-soft);
+    margin: 1.5rem 0;
+    padding: 14px 18px;
+    border: 1px solid color-mix(in srgb, var(--c) 28%, transparent);
+    border-left: 3px solid var(--c);
+    border-radius: var(--radius-sm);
+    background: var(--c-soft);
+    font-size: 0.95rem;
+  }
+  .callout-tip,
+  .callout-success {
+    --c: var(--accent);
+    --c-soft: var(--accent-soft);
+  }
+  .callout-warning {
+    --c: var(--warning);
+    --c-soft: var(--warning-soft);
+  }
+  .callout-danger {
+    --c: var(--danger);
+    --c-soft: var(--danger-soft);
+  }
+  .callout-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-weight: 600;
+    color: var(--c);
+  }
+  .callout-body :global(> :last-child) {
+    margin-bottom: 0;
+  }
+  .callout-body :global(p) {
+    margin-bottom: 0.6rem;
+  }
+  .callout-body :global(.astro-code) {
+    margin: 0.75rem 0;
+  }
+</style>

@@ -1,0 +1,556 @@
+/* ==========================================================================
+   satim-node-sdk docs: design system
+   Paper-and-ink base, one green accent (a nod to the Algerian flag and to
+   "payment approved"), IBM Plex for a calm, bank-grade feel.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --bg: #fbfaf7;
+  --bg-elev: #ffffff;
+  --bg-subtle: #f3f1ec;
+  --bg-hover: #eeebe4;
+  --border: #e4e1d9;
+  --border-strong: #cfcabe;
+
+  --text: #16181d;
+  --text-2: #464b55;
+  --text-3: #686d78;
+
+  --accent: #0b6b4c;
+  --accent-hover: #08573d;
+  --accent-soft: #e2f0e9;
+  --accent-text: #0a5f43;
+  --on-accent: #ffffff;
+
+  --info: #1d4e89;
+  --info-soft: #e8eff8;
+  --warning: #8a5300;
+  --warning-soft: #fbf1df;
+  --danger: #a8231a;
+  --danger-soft: #fbeae8;
+
+  --code-bg: #f6f4ef;
+  --code-inline-bg: #efece5;
+  --mark: #fde9a6;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow: 0 1px 2px rgb(22 24 29 / 0.05), 0 4px 16px rgb(22 24 29 / 0.06);
+  --shadow-lg: 0 12px 48px rgb(22 24 29 / 0.18);
+
+  --header-h: 60px;
+  --sidebar-w: 268px;
+  --toc-w: 220px;
+  --content-w: 740px;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1113;
+  --bg-elev: #16191c;
+  --bg-subtle: #1b1f23;
+  --bg-hover: #22272c;
+  --border: #272c31;
+  --border-strong: #3a4148;
+
+  --text: #e9e7e2;
+  --text-2: #b3b6bc;
+  --text-3: #8d929a;
+
+  --accent: #45c493;
+  --accent-hover: #63d3a7;
+  --accent-soft: rgb(69 196 147 / 0.12);
+  --accent-text: #5fd2a4;
+  --on-accent: #08140f;
+
+  --info: #8db8ec;
+  --info-soft: rgb(141 184 236 / 0.1);
+  --warning: #e7b766;
+  --warning-soft: rgb(231 183 102 / 0.1);
+  --danger: #f08a80;
+  --danger-soft: rgb(240 138 128 / 0.1);
+
+  --code-bg: #15181b;
+  --code-inline-bg: #23282d;
+  --mark: rgb(231 183 102 / 0.35);
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  --shadow-lg: 0 16px 56px rgb(0 0 0 / 0.55);
+}
+
+/* --------------------------------------------------------------- base -- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 24px);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--bg);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: top 0.15s var(--ease);
+}
+
+.skip-link:focus {
+  top: 10px;
+  color: var(--on-accent);
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1;
+  padding: 3px 6px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--bg-elev);
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------ layout -- */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--toc-w);
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.main {
+  min-width: 0;
+  padding: 40px 56px 96px;
+}
+
+.article {
+  max-width: var(--content-w);
+  margin: 0 auto;
+}
+
+@media (max-width: 1240px) {
+  .shell {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+  .toc-column {
+    display: none;
+  }
+}
+
+@media (max-width: 920px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .main {
+    padding: 28px 20px 72px;
+  }
+}
+
+/* ------------------------------------------------------------- prose -- */
+
+.prose {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose h2,
+.prose h3,
+.prose h4 {
+  position: relative;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+
+.prose h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 3rem 0 1rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.prose h3 {
+  font-size: 1.175rem;
+  font-weight: 600;
+  margin: 2.25rem 0 0.75rem;
+}
+
+.prose h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.75rem 0 0.5rem;
+}
+
+.prose h2 > a.anchor,
+.prose h3 > a.anchor,
+.prose h4 > a.anchor {
+  margin-left: 0.4em;
+  color: var(--text-3);
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease);
+}
+
+.prose h2:hover > a.anchor,
+.prose h3:hover > a.anchor,
+.prose h4:hover > a.anchor,
+.prose a.anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose p,
+.prose ul,
+.prose ol {
+  margin: 0 0 1.1rem;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4rem;
+}
+
+.prose li {
+  margin: 0.3rem 0;
+}
+
+.prose li::marker {
+  color: var(--text-3);
+}
+
+.prose strong {
+  font-weight: 600;
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 2.5rem 0;
+}
+
+.prose blockquote {
+  margin: 1.5rem 0;
+  padding: 0 0 0 1rem;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-2);
+}
+
+.prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 0.12em 0.38em;
+  border-radius: 5px;
+  background: var(--code-inline-bg);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.prose a code {
+  color: var(--accent-text);
+}
+
+/* tables ------------------------------------------------------------- */
+
+.table-wrap,
+.prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.prose table {
+  border-collapse: collapse;
+  margin: 1.25rem 0 1.75rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.prose th,
+.prose td {
+  padding: 9px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.prose th {
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--bg-subtle);
+  white-space: nowrap;
+}
+
+.prose thead th:first-child {
+  border-top-left-radius: var(--radius-sm);
+}
+
+.prose thead th:last-child {
+  border-top-right-radius: var(--radius-sm);
+}
+
+/* Short identifiers stay on one line; long values (error messages) wrap at spaces. */
+.prose td code {
+  white-space: nowrap;
+}
+
+.prose td code.wrap,
+.prose td:first-child:has(code:only-child) code {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* ------------------------------------------------------- code blocks -- */
+
+.astro-code {
+  position: relative;
+  margin: 1.25rem 0 1.5rem;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--code-bg) !important;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.7;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+.astro-code code {
+  font-family: inherit;
+}
+
+.astro-code,
+.astro-code span {
+  color: var(--shiki-light);
+}
+
+:root[data-theme='dark'] .astro-code,
+:root[data-theme='dark'] .astro-code span {
+  color: var(--shiki-dark);
+}
+
+/* Title bar from ```ts title="file.ts" (no JS needed). */
+.astro-code[data-title] {
+  padding-top: 52px;
+}
+
+.astro-code[data-title]::before {
+  content: attr(data-title);
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 38px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+
+.code-figure {
+  position: relative;
+}
+
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text-2);
+  font: 500 0.75rem var(--font-sans);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.code-figure:hover .copy-btn,
+.copy-btn:focus-visible,
+.copy-btn[data-copied] {
+  opacity: 1;
+}
+
+.code-figure:has(.astro-code[data-title]) .copy-btn {
+  top: 5px;
+}
+
+.copy-btn:hover {
+  color: var(--text);
+}
+
+.copy-btn[data-copied] {
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+@media (hover: none) {
+  .copy-btn {
+    opacity: 1;
+  }
+}
+
+/* ----------------------------------------------------------- buttons -- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text);
+  font: 500 0.95rem var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.15s var(--ease),
+    border-color 0.15s var(--ease);
+}
+
+.btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------ motion -- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .site-header,
+  .sidebar-column,
+  .toc-column,
+  .copy-btn,
+  .page-footer-nav {
+    display: none !important;
+  }
+  .shell {
+    display: block;
+  }
+}

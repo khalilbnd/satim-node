@@ -1,0 +1,227 @@
+---
+import { NAV, hrefOf } from '../lib/nav';
+import Icon from './Icon.astro';
+
+interface Props {
+  currentId: string;
+  /** id → sidebar label */
+  labels: Record<string, string>;
+}
+const { currentId, labels } = Astro.props;
+---
+
+<div class="sidebar-column">
+  <div class="sidebar-backdrop" data-menu-backdrop hidden></div>
+  <aside id="sidebar" class="sidebar" aria-label="Documentation">
+    <div class="sidebar-mobile-head">
+      <span>Documentation</span>
+      <button class="icon-btn" type="button" aria-label="Close navigation" data-menu-close>
+        <Icon name="close" size={20} />
+      </button>
+    </div>
+    <nav class="sidebar-nav">
+      {
+        NAV.map((group) => {
+          const containsCurrent = group.items.includes(currentId);
+          return (
+            <details class="group" open data-group={group.label} data-current={containsCurrent || undefined}>
+              <summary>
+                <span>{group.label}</span>
+                <Icon name="chevronDown" size={14} class="chev" />
+              </summary>
+              <ul>
+                {group.items.map((id) => (
+                  <li>
+                    <a href={hrefOf(id)} aria-current={id === currentId ? 'page' : undefined}>
+                      {labels[id] ?? id}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })
+      }
+    </nav>
+  </aside>
+</div>
+
+<script>
+  const KEY = 'sidebar:collapsed';
+  const groups = document.querySelectorAll<HTMLDetailsElement>('.sidebar details.group');
+
+  // Restore collapsed groups (the group holding the current page always stays open).
+  let collapsed: string[] = [];
+  try {
+    collapsed = JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as string[];
+  } catch {
+    collapsed = [];
+  }
+  groups.forEach((g) => {
+    if (collapsed.includes(g.dataset.group ?? '') && !g.dataset.current) g.open = false;
+    g.addEventListener('toggle', () => {
+      const closed = [...groups].filter((x) => !x.open).map((x) => x.dataset.group ?? '');
+      try {
+        sessionStorage.setItem(KEY, JSON.stringify(closed));
+      } catch {
+        /* storage unavailable */
+      }
+    });
+  });
+
+  const sidebar = document.getElementById('sidebar');
+
+  // Keep the active link visible inside the scrollable sidebar (without moving the page).
+  const active = document.querySelector<HTMLElement>('.sidebar a[aria-current="page"]');
+  if (active && sidebar) {
+    const top = active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top;
+    if (top > sidebar.clientHeight * 0.7) sidebar.scrollTop = top - sidebar.clientHeight / 2;
+  }
+
+  // Mobile drawer.
+  const backdrop = document.querySelector<HTMLElement>('[data-menu-backdrop]');
+  const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+  const closeBtn = document.querySelector<HTMLButtonElement>('[data-menu-close]');
+
+  function setOpen(open: boolean) {
+    if (!sidebar || !backdrop) return;
+    sidebar.classList.toggle('is-open', open);
+    backdrop.hidden = !open;
+    document.body.style.overflow = open ? 'hidden' : '';
+    toggle?.setAttribute('aria-expanded', String(open));
+    if (open) {
+      closeBtn?.focus();
+    } else {
+      toggle?.focus();
+    }
+  }
+
+  toggle?.addEventListener('click', () => setOpen(true));
+  closeBtn?.addEventListener('click', () => setOpen(false));
+  backdrop?.addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar?.classList.contains('is-open')) setOpen(false);
+  });
+  window.matchMedia('(min-width: 921px)').addEventListener('change', (e) => {
+    if (e.matches && sidebar?.classList.contains('is-open')) setOpen(false);
+  });
+</script>
+
+<style>
+  .sidebar {
+    position: sticky;
+    top: var(--header-h);
+    height: calc(100vh - var(--header-h));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 28px 16px 48px 24px;
+    border-right: 1px solid var(--border);
+    scrollbar-width: thin;
+  }
+  .sidebar-mobile-head {
+    display: none;
+  }
+  .group {
+    margin-bottom: 18px;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:hover {
+    background: var(--bg-hover);
+  }
+  summary :global(.chev) {
+    color: var(--text-3);
+    transition: transform 0.15s var(--ease);
+  }
+  details:not([open]) summary :global(.chev) {
+    transform: rotate(-90deg);
+  }
+  ul {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0 0 0 8px;
+    border-left: 1px solid var(--border);
+    margin-left: 8px;
+  }
+  li a {
+    display: block;
+    margin-left: -9px;
+    padding: 5px 10px 5px 14px;
+    border-left: 2px solid transparent;
+    color: var(--text-2);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  li a:hover {
+    color: var(--text);
+    border-left-color: var(--border-strong);
+  }
+  li a[aria-current='page'] {
+    color: var(--accent-text);
+    font-weight: 500;
+    border-left-color: var(--accent);
+    background: linear-gradient(to right, var(--accent-soft), transparent 85%);
+  }
+
+  @media (max-width: 920px) {
+    .sidebar {
+      position: fixed;
+      z-index: 60;
+      top: 0;
+      left: 0;
+      width: min(320px, 86vw);
+      height: 100dvh;
+      padding: 0 16px 40px 20px;
+      background: var(--bg);
+      box-shadow: var(--shadow-lg);
+      transform: translateX(-104%);
+      visibility: hidden;
+      transition:
+        transform 0.22s var(--ease),
+        visibility 0s linear 0.22s;
+    }
+    .sidebar:global(.is-open) {
+      transform: none;
+      visibility: visible;
+      transition: transform 0.22s var(--ease);
+    }
+    .sidebar-mobile-head {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: var(--header-h);
+      margin-bottom: 12px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background: rgb(10 12 14 / 0.45);
+    }
+    li a {
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+  }
+</style>

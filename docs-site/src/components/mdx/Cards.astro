@@ -1,0 +1,23 @@
+---
+/** Responsive grid for <LinkCard> items. */
+interface Props {
+  cols?: 2 | 3;
+}
+const { cols = 2 } = Astro.props;
+---
+
+<div class="cards" style={`--cols:${cols}`}><slot /></div>
+
+<style>
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    gap: 14px;
+    margin: 1.5rem 0 2rem;
+  }
+  @media (max-width: 720px) {
+    .cards {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

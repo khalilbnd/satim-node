@@ -1,0 +1,142 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { SITE } from '../lib/site';
+
+interface Props {
+  headings: MarkdownHeading[];
+  editPath: string;
+}
+const { headings, editPath } = Astro.props;
+const items = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+<div class="toc-column">
+  <aside class="toc" aria-labelledby="toc-heading">
+    {
+      items.length > 0 && (
+        <>
+          <p id="toc-heading" class="toc-title">
+            On this page
+          </p>
+          <ul>
+            {items.map((h) => (
+              <li class={`d${h.depth}`}>
+                <a href={`#${h.slug}`} data-toc-link={h.slug}>
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )
+    }
+    <div class="toc-meta">
+      <a href={`${SITE.editBase}${editPath}`} rel="noopener">Edit this page on GitHub</a>
+      <a href={`${SITE.issues}/new`} rel="noopener">Report an issue</a>
+    </div>
+  </aside>
+</div>
+
+<script>
+  const links = new Map<string, HTMLAnchorElement>();
+  document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]').forEach((a) => {
+    links.set(a.dataset.tocLink ?? '', a);
+  });
+
+  if (links.size > 0) {
+    const headings = [...links.keys()]
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+
+    let current = '';
+    const update = () => {
+      // The active heading is the last one whose top has passed the header line.
+      const line = 96;
+      let id = headings[0]?.id ?? '';
+      for (const h of headings) {
+        if (h.getBoundingClientRect().top - line <= 0) id = h.id;
+        else break;
+      }
+      // At the very bottom of the page, highlight the last heading.
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) {
+        id = headings[headings.length - 1]?.id ?? id;
+      }
+      if (id === current) return;
+      links.get(current)?.removeAttribute('aria-current');
+      links.get(id)?.setAttribute('aria-current', 'true');
+      current = id;
+    };
+
+    let ticking = false;
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+          update();
+          ticking = false;
+        });
+      },
+      { passive: true }
+    );
+    update();
+  }
+</script>
+
+<style>
+  .toc {
+    position: sticky;
+    top: var(--header-h);
+    max-height: calc(100vh - var(--header-h));
+    overflow-y: auto;
+    padding: 40px 24px 40px 8px;
+    font-size: 0.84rem;
+    scrollbar-width: thin;
+  }
+  .toc-title {
+    margin: 0 0 10px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--border);
+  }
+  li a {
+    display: block;
+    margin-left: -1px;
+    padding: 4px 0 4px 12px;
+    border-left: 2px solid transparent;
+    color: var(--text-3);
+    line-height: 1.4;
+    text-decoration: none;
+    transition: color 0.12s var(--ease);
+  }
+  li.d3 a {
+    padding-left: 24px;
+  }
+  li a:hover {
+    color: var(--text);
+  }
+  li a[aria-current='true'] {
+    color: var(--accent-text);
+    border-left-color: var(--accent);
+  }
+  .toc-meta {
+    display: grid;
+    gap: 8px;
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .toc-meta a {
+    color: var(--text-3);
+    text-decoration: none;
+  }
+  .toc-meta a:hover {
+    color: var(--text);
+  }
+</style>

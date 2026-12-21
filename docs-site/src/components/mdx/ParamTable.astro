@@ -1,0 +1,121 @@
+---
+/**
+ * Parameter / property table for API reference pages.
+ * `description` accepts inline `code` spans and [links](/path/).
+ */
+export interface Row {
+  name: string;
+  type: string;
+  required?: boolean;
+  default?: string;
+  description: string;
+  deprecated?: boolean;
+}
+interface Props {
+  rows: Row[];
+  /** Column header for the first column. */
+  label?: string;
+  /** Hide the "Default" column. */
+  noDefault?: boolean;
+}
+const { rows, label = 'Name', noDefault = false } = Astro.props;
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const inline = (s: string) =>
+  esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\(((?:\/|#|https:\/\/)[^)\s]*)\)/g, '<a href="$2">$1</a>');
+---
+
+<div class="param-table">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{label}</th>
+        <th scope="col">Type</th>
+        {!noDefault && <th scope="col">Default</th>}
+        <th scope="col">Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((r) => (
+          <tr>
+            <td class="name">
+              <code>{r.name}</code>
+              {r.required ? (
+                <span class="req">required</span>
+              ) : (
+                <span class="opt">optional</span>
+              )}
+              {r.deprecated && <span class="dep">deprecated</span>}
+            </td>
+            <td class="type">
+              <code>{r.type}</code>
+            </td>
+            {!noDefault && <td class="default">{r.default ? <code>{r.default}</code> : <span aria-label="none">–</span>}</td>}
+            <td set:html={inline(r.description)} />
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .param-table {
+    margin: 1.25rem 0 1.75rem;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  table {
+    display: table !important;
+    margin: 0 !important;
+    width: 100%;
+    min-width: 640px;
+  }
+  th {
+    border-radius: 0 !important;
+  }
+  tr:last-child td {
+    border-bottom: 0;
+  }
+  .name {
+    white-space: nowrap;
+  }
+  .name code {
+    font-weight: 600;
+  }
+  .req,
+  .opt,
+  .dep {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+  .req {
+    color: var(--danger);
+  }
+  .opt {
+    color: var(--text-3);
+  }
+  .dep {
+    color: var(--warning);
+  }
+  /* Break long function types at spaces only, never inside "string". */
+  .type code {
+    color: var(--accent-text);
+    white-space: normal !important;
+    overflow-wrap: normal;
+  }
+  .name code,
+  .default code {
+    overflow-wrap: normal;
+  }
+  .default {
+    white-space: nowrap;
+    color: var(--text-3);
+  }
+</style>

@@ -1,0 +1,46 @@
+---
+/** Numbered steps. Wrap a Markdown ordered list: each item's first line is the step title. */
+---
+
+<div class="steps"><slot /></div>
+
+<style>
+  .steps :global(> ol) {
+    list-style: none;
+    counter-reset: step;
+    padding-left: 0;
+    margin: 1.5rem 0;
+  }
+  .steps :global(> ol > li) {
+    position: relative;
+    counter-increment: step;
+    margin: 0;
+    padding: 0 0 1.5rem 3rem;
+    border-left: 1px solid var(--border);
+    margin-left: 14px;
+    padding-left: 32px;
+  }
+  .steps :global(> ol > li:last-child) {
+    border-left-color: transparent;
+    padding-bottom: 0.25rem;
+  }
+  .steps :global(> ol > li::before) {
+    content: counter(step);
+    position: absolute;
+    left: -15px;
+    top: -2px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid var(--border-strong);
+    border-radius: 50%;
+    background: var(--bg);
+    font: 600 0.85rem var(--font-mono);
+    color: var(--text);
+  }
+  .steps :global(> ol > li > p:first-child) {
+    font-weight: 600;
+    margin-bottom: 0.4rem;
+  }
+</style>
