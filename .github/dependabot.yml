@@ -1,7 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /
+    # / = SDK, /.github/release = semantic-release tooling, /docs-site = documentation site
+    directories:
+      - /
+      - /.github/release
+      - /docs-site
     schedule:
       interval: weekly
     open-pull-requests-limit: 10

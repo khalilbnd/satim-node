@@ -32,7 +32,7 @@ This writes `sbom.cdx.json` (gitignored). Attach SBOMs to GitHub Releases as nee
 - **Dependabot** — weekly npm + GitHub Actions updates (`.github/dependabot.yml`)
 - **Renovate** — optional (`renovate.json`); enable the Renovate app if preferred
 - **dependency-review** — blocks PRs introducing known-vulnerable packages
-- **npm audit** — runs in CI at `high` severity threshold
+- **npm audit** — runs in CI at `high` severity threshold on the SDK's dependency tree. Release-only tooling (semantic-release) is isolated in `.github/release/` and tracked by Dependabot; see [CI_RELEASE.md](./CI_RELEASE.md).
 - **CodeQL** — static analysis on push/PR/schedule
 
 ## Secret scanning
