@@ -18,6 +18,11 @@ jobs:
   release:
     name: semantic-release
     runs-on: ubuntu-latest
+    env:
+      # Developer git hooks (husky: commitlint, lint-staged) must not run on the
+      # release bot's own `chore(release)` commit; its generated notes exceed
+      # commitlint's body line length.
+      HUSKY: 0
     steps:
       - name: Checkout
         uses: actions/checkout@v7
