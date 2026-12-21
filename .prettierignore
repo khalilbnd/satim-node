@@ -1,0 +1,6 @@
+# Docs site: build output, generated types, and MDX content
+# (MDX mixes JSX and Markdown in ways Prettier can rewrite; it is validated by the docs checks instead.)
+docs-site/dist/
+docs-site/.astro/
+docs-site/src/content/**/*.mdx
+docs-site/scripts/.examples/

@@ -1,0 +1,54 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getCollection, render } from 'astro:content';
+import DocsLayout from '../layouts/DocsLayout.astro';
+import { NAV_ORDER } from '../lib/nav';
+import * as mdx from '../components/mdx';
+
+export const getStaticPaths = (async () => {
+  const docs = await getCollection('docs');
+  const ids = new Set(docs.map((d) => d.id));
+
+  // The nav and the content folder must describe exactly the same pages.
+  const missing = NAV_ORDER.filter((id) => !ids.has(id));
+  const orphans = [...ids].filter((id) => !NAV_ORDER.includes(id));
+  if (missing.length || orphans.length) {
+    const msg = `Docs navigation mismatch.\n  In nav but no file: ${missing.join(', ') || 'none'}\n  File not in nav: ${orphans.join(', ') || 'none'}`;
+    // DOCS_ALLOW_PARTIAL=1 is for local work-in-progress builds only; CI/Vercel builds are strict.
+    if (process.env.DOCS_ALLOW_PARTIAL !== '1') throw new Error(msg);
+    console.warn(msg);
+  }
+
+  const labels = Object.fromEntries(docs.map((d) => [d.id, d.data.sidebarLabel ?? d.data.title]));
+
+  return docs.map((entry) => {
+    const i = NAV_ORDER.indexOf(entry.id);
+    const prevId = NAV_ORDER[i - 1];
+    const nextId = NAV_ORDER[i + 1];
+    return {
+      params: { slug: entry.id },
+      props: {
+        entry,
+        labels,
+        prev: prevId ? { id: prevId, label: labels[prevId] ?? prevId } : undefined,
+        next: nextId ? { id: nextId, label: labels[nextId] ?? nextId } : undefined,
+      },
+    };
+  });
+}) satisfies GetStaticPaths;
+
+const { entry, labels, prev, next } = Astro.props;
+const { Content, headings } = await render(entry);
+---
+
+<DocsLayout
+  id={entry.id}
+  title={entry.data.title}
+  description={entry.data.description}
+  headings={headings}
+  labels={labels}
+  prev={prev}
+  next={next}
+>
+  <Content components={mdx} />
+</DocsLayout>

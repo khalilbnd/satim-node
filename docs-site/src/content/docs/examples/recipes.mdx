@@ -1,0 +1,118 @@
+---
+title: Recipes
+description: Short, copyable solutions to common tasks - timeouts per call, cancelling, retries, metadata, multiple terminals and status polling.
+---
+
+## Give up on a slow status check
+
+```ts
+const status = await satim.getOrderStatus({ orderId }, { timeout: 5_000 });
+```
+
+## Cancel when the client disconnects
+
+```ts nocheck
+app.get('/status/:id', async (req, res) => {
+  const controller = new AbortController();
+  req.on('close', () => controller.abort());
+  const status = await satim.getOrderStatus({ orderId: req.params.id }, { signal: controller.signal });
+  res.json({ orderStatus: status.orderStatus });
+});
+```
+
+## Retry transient failures
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const resilient = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  sandbox: true,
+  retries: { maxRetries: 3, baseDelayMs: 300 }, // waits 300, 600, 1200 ms
+});
+```
+
+## Attach metadata to an order
+
+```ts
+await satim.registerOrder({
+  orderNumber: 'ORD-4100',
+  amount: 75000,
+  returnUrl: 'https://shop.example.dz/payment/return',
+  additionalParams: { customer_id: 'C-881', channel: 'mobile' },
+});
+```
+
+Values must be strings. They are sent as JSON in `jsonParams`; ask SATIM which keys your terminal
+uses.
+
+## Poll until an order is final
+
+```ts
+import { OrderStatus, type OrderStatusResponse } from 'satim-node-sdk';
+
+const PENDING = new Set([OrderStatus.REGISTERED, OrderStatus.INITIATED]);
+
+async function waitForFinalStatus(orderId: string, attempts = 5, delayMs = 3_000): Promise<OrderStatusResponse> {
+  let status = await satim.getOrderStatus({ orderId });
+  for (let i = 1; i < attempts && PENDING.has(status.orderStatus); i++) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    status = await satim.getOrderStatus({ orderId });
+  }
+  return status;
+}
+```
+
+## Read a field the SDK does not map
+
+```ts
+const status = await satim.getOrderStatus({ orderId });
+const deposited = status.raw['depositAmount']; // string | number | undefined
+```
+
+## Format an amount for a receipt
+
+```ts
+import { centimesToDZD } from 'satim-node-sdk';
+
+const formatted = new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: 'DZD' }).format(
+  centimesToDZD(75000)
+);
+```
+
+## Use several terminals
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const terminals: Record<string, Satim> = {
+  web: new Satim({ username: 'web-user', password: 'web-secret', terminalId: 'web-terminal', sandbox: true }),
+  kiosk: new Satim({ username: 'kiosk-user', password: 'kiosk-secret', terminalId: 'kiosk-terminal', sandbox: true }),
+};
+
+const client = terminals['web']!;
+```
+
+Credentials shown are placeholders.
+
+## Detect a credentials problem
+
+```ts
+import { SDKError, SDKErrorCode } from 'satim-node-sdk';
+
+function isCredentialProblem(err: unknown): boolean {
+  return err instanceof SDKError && err.code === SDKErrorCode.UNAUTHORIZED;
+}
+```
+
+## Log errors safely
+
+```ts
+import { SDKError } from 'satim-node-sdk';
+
+function logSatimError(err: unknown): void {
+  if (err instanceof SDKError) console.error(JSON.stringify(err)); // no raw, no cause
+}
+```

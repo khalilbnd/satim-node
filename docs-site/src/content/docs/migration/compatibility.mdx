@@ -1,0 +1,64 @@
+---
+title: Compatibility
+description: Supported Node.js versions, module systems, TypeScript usage, runtimes and SATIM environments for each release line.
+---
+
+## Release support
+
+| Version | Status | Node.js | Runtime dependencies |
+| ------- | ------ | ------- | -------------------- |
+| 1.2.x | Supported | 18 or newer | None |
+| 1.1.x | Superseded, upgrade recommended | Not declared | `axios`, `qs`, `dotenv` |
+| < 1.0 | Not supported | – | – |
+
+The [security policy](https://github.com/khalilbnd/satim-node/blob/main/SECURITY.md) lists 1.x as
+supported. Upgrade to the latest 1.x release to get fixes.
+
+## Node.js
+
+| Node.js | Status |
+| ------- | ------ |
+| 16 and older | Not supported (no global `fetch`) |
+| 18 | Tested in CI. End of life upstream |
+| 20 | Tested in CI. End of life upstream |
+| 22 | Tested in CI |
+| 24 | Not in the CI matrix |
+
+The SDK only needs `fetch`, `AbortController`, `URL` and `URLSearchParams`, all built in since
+Node.js 18.
+
+## Module systems
+
+| Consumer | Works | How |
+| -------- | ----- | --- |
+| CommonJS | Yes | `require('satim-node-sdk')` |
+| ES modules | Yes | `import { Satim } from 'satim-node-sdk'` (Node.js CommonJS interop) |
+| TypeScript | Yes | Declarations ship in `dist/index.d.ts` |
+| Deep imports | No | Blocked by the `exports` map since 1.2.0 |
+
+## TypeScript
+
+The SDK is written in TypeScript and compiled with strict settings, including
+`exactOptionalPropertyTypes`. Consumers do not need those settings. The public types use standard
+features (interfaces, enums, string-literal unions), and these docs' examples are type-checked with
+TypeScript 5.9 on every docs build.
+
+## Runtimes
+
+| Runtime | Status |
+| ------- | ------ |
+| Node.js (server) | Supported |
+| Serverless functions on Node.js | Not specifically tested; needs Node.js 18+. Create the client outside the handler to reuse it |
+| Browsers, React Native | Not supported (credentials would be exposed) |
+| Deno, Bun, edge runtimes | Not tested |
+
+## SATIM environments
+
+| Environment | Base URL | Select with |
+| ----------- | -------- | ----------- |
+| Sandbox | `https://test.satim.dz/payment/rest` | `sandbox: true` |
+| Production | `https://satim.dz/payment/rest` | default |
+| Custom (proxy, mock) | your URL | `baseUrl` |
+
+The endpoints used are `register.do`, `getOrderStatusExtended.do`, `confirmOrder.do`, `refund.do` and
+`reverse.do`.

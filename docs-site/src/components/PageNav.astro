@@ -1,0 +1,83 @@
+---
+import Icon from './Icon.astro';
+import { hrefOf } from '../lib/nav';
+
+interface Link {
+  id: string;
+  label: string;
+}
+interface Props {
+  prev?: Link | undefined;
+  next?: Link | undefined;
+}
+const { prev, next } = Astro.props;
+---
+
+<nav class="page-footer-nav" aria-label="Previous and next pages">
+  {
+    prev ? (
+      <a class="pn prev" href={hrefOf(prev.id)} rel="prev">
+        <span class="pn-dir">
+          <Icon name="chevronLeft" size={14} /> Previous
+        </span>
+        <span class="pn-label">{prev.label}</span>
+      </a>
+    ) : (
+      <span />
+    )
+  }
+  {
+    next && (
+      <a class="pn next" href={hrefOf(next.id)} rel="next">
+        <span class="pn-dir">
+          Next <Icon name="chevronRight" size={14} />
+        </span>
+        <span class="pn-label">{next.label}</span>
+      </a>
+    )
+  }
+</nav>
+
+<style>
+  .page-footer-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 56px;
+  }
+  .pn {
+    display: grid;
+    gap: 4px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color 0.15s var(--ease);
+  }
+  .pn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .next {
+    text-align: right;
+  }
+  .pn-dir {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: var(--text-3);
+  }
+  .next .pn-dir {
+    justify-content: flex-end;
+  }
+  .pn-label {
+    font-weight: 600;
+  }
+  @media (max-width: 560px) {
+    .page-footer-nav {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,61 @@
+---
+title: Localization
+description: Show SATIM's payment page in Arabic, French or English, and translate decline reasons for your customers.
+---
+
+There are two separate language settings: the language of **SATIM's** page and messages, and the
+language of the messages **your** app shows.
+
+## SATIM's payment page
+
+Pass a [`SatimLanguage`](/api/enums/#satimlanguage) to `registerOrder()`. The default is French.
+
+```ts
+import { SatimLanguage } from 'satim-node-sdk';
+
+function satimLanguageFor(locale: string): SatimLanguage {
+  if (locale.startsWith('ar')) return SatimLanguage.AR;
+  if (locale.startsWith('en')) return SatimLanguage.EN;
+  return SatimLanguage.FR;
+}
+
+const { formUrl } = await satim.registerOrder({
+  orderNumber: 'ORD-2001',
+  amount: 120000,
+  returnUrl: 'https://shop.example.dz/payment/return',
+  language: satimLanguageFor('ar-DZ'),
+});
+```
+
+`getOrderStatus()`, `confirmOrder()`, `refundOrder()` and `reverseOrder()` accept `language` too. It
+affects the text SATIM returns, such as `actionCodeDescription` and `errorMessage`.
+
+## Your own messages
+
+[`getLocalizedMessage(actionCode, lang)`](/api/utilities/#getlocalizedmessage) translates common
+decline reasons:
+
+```ts
+import { getLocalizedMessage } from 'satim-node-sdk';
+
+const status = await satim.getOrderStatus({ orderId });
+
+if (!satim.isPaymentSuccessful(status)) {
+  const message = getLocalizedMessage(status.actionCode, 'ar');
+  // e.g. "رصيد البطاقة غير كافٍ" for code 116
+}
+```
+
+- `lang` is matched by prefix and case-insensitively: `'ar'`, `'AR'` and `'ar-DZ'` all give Arabic,
+  `'en-GB'` gives English, and anything else gives French.
+- Codes without a translation return `Unknown Error / خطأ غير معروف`. The full list is on
+  [Action codes](/api/action-codes/).
+
+## Right-to-left layouts
+
+Arabic text needs a right-to-left context. When you insert a message into an otherwise
+left-to-right page, mark the element:
+
+```html
+<p dir="rtl" lang="ar">رصيد البطاقة غير كافٍ</p>
+```

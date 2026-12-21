@@ -1,0 +1,62 @@
+---
+title: Amounts and currency
+description: Why every amount is an integer number of centimes, how to convert with DZDToCentimes and centimesToDZD, and which currencies are supported.
+---
+
+## Amounts are centimes
+
+SATIM expects amounts in the **minor unit** of the currency. For the Algerian dinar that is the
+centime: 1 DZD = 100 centimes.
+
+| You mean | You send |
+| -------- | -------- |
+| 1 DZD | `100` |
+| 2,500.00 DZD | `250000` |
+| 19.99 DZD | `1999` |
+
+`registerOrder()`, `confirmOrder()` and `refundOrder()` require `amount` to be a **positive integer**.
+Anything else (`0`, negative numbers, `12.5`, `NaN`) throws
+[`SatimValidationError`](/api/errors/#satimvalidationerror) with `field: 'amount'` and the message
+`"amount" must be a positive integer (centimes), got: <value>`.
+
+## Converting
+
+Use the helpers instead of multiplying by hand; floating-point arithmetic is not exact.
+
+```ts
+import { DZDToCentimes, centimesToDZD } from 'satim-node-sdk';
+
+19.99 * 100; // 1998.9999999999998 (rejected by the SDK)
+DZDToCentimes(19.99); // 1999
+
+centimesToDZD(250000); // 2500
+```
+
+[`DZDToCentimes()`](/api/utilities/#dzdtocentimes) rounds to the nearest centime.
+[`centimesToDZD()`](/api/utilities/#centimestodzd) divides by 100 for display.
+
+<Callout type="tip" title="Store centimes">
+  Keep prices as integer centimes in your database and convert only for display. You avoid rounding
+  drift and can pass values to the SDK unchanged.
+</Callout>
+
+## Formatting for display
+
+```ts
+import { centimesToDZD } from 'satim-node-sdk';
+
+const label = new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: 'DZD' }).format(
+  centimesToDZD(250000)
+);
+```
+
+## Currency
+
+[`SatimCurrency`](/api/enums/#satimcurrency) defines one value, `DZD` (`'012'`, the ISO 4217
+numeric code), and it is the default. You do not need to pass `currency` for dinar payments.
+
+## Amounts in responses
+
+`OrderStatusResponse.amount` is also in centimes. When SATIM omits the amount or returns something
+that is not a number, the SDK reports `0`. Compare it with the amount you registered before you fulfil
+an order: see [Verify payments](/guides/verify-payments/).

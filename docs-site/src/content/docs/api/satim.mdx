@@ -1,0 +1,298 @@
+---
+title: Satim class
+sidebarLabel: Satim
+description: The Satim client - constructor, registerOrder, getOrderStatus, confirmOrder, refundOrder, reverseOrder and isPaymentSuccessful.
+---
+
+## Satim
+
+`Satim` is the only class you need to talk to the gateway. One instance holds your merchant
+credentials, the resolved base URL, timeout and retry settings, and an in-memory guard against
+duplicate concurrent `registerOrder` calls.
+
+```ts
+import { Satim } from 'satim-node-sdk';
+```
+
+Create one instance per set of credentials and reuse it for the lifetime of your process.
+
+## Constructor
+
+```ts nocheck
+new Satim(config: SatimConfig)
+```
+
+Validates the configuration, resolves the base URL and prepares the HTTP client. No network request is
+made.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'config', type: 'SatimConfig', required: true, description: 'Credentials and options. See [`SatimConfig`](/api/types/#satimconfig) for every field and default.' },
+  ]}
+/>
+
+**Throws** [`SatimConfigError`](/api/errors/#satimconfigerror) when:
+
+| Condition                                                                 | `code`                  |
+| ------------------------------------------------------------------------- | ----------------------- |
+| `username`, `password` or `terminalId` is missing or only whitespace      | `INVALID_CONFIGURATION` |
+| `timeout` or any `timeouts.*` value is not a positive integer             | `INVALID_CONFIGURATION` |
+| `baseUrl` cannot be parsed as a URL                                       | `INVALID_CONFIGURATION` |
+| `baseUrl` uses `http:` without `allowInsecureHttp: true`                  | `SSL_REQUIRED`          |
+| `baseUrl` uses any protocol other than `https:` or `http:`                | `SSL_REQUIRED`          |
+
+If `verifySsl: false` is passed, the constructor does not throw; it calls `logger.warn` (when a logger
+is configured) to say the option is ignored.
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: process.env.SATIM_USERNAME ?? '',
+  password: process.env.SATIM_PASSWORD ?? '',
+  terminalId: process.env.SATIM_TERMINAL_ID ?? '',
+  sandbox: process.env.NODE_ENV !== 'production',
+  timeout: 20_000,
+});
+```
+
+## Methods
+
+Every method is `async`, takes a params object and an optional
+[`RequestOptions`](/api/types/#requestoptions) object (`timeout`, `signal`, and for
+`registerOrder` an `idempotencyKey`), and sends one `POST` request with an
+`application/x-www-form-urlencoded` body. The SDK adds your `userName`, `password` and `terminalId`
+fields to every request; you never pass them per call.
+
+| Method                  | SATIM endpoint                 | Operation name (for `timeouts`) | Throws `SatimApiError` on business errors |
+| ----------------------- | ------------------------------ | ------------------------------- | ----------------------------------------- |
+| `registerOrder()`       | `/register.do`                 | `registerOrder`                 | Yes                                       |
+| `getOrderStatus()`      | `/getOrderStatusExtended.do`   | `status`                        | Yes                                       |
+| `confirmOrder()`        | `/confirmOrder.do`             | `confirmOrder`                  | No, returns `success: false`              |
+| `refundOrder()`         | `/refund.do`                   | `refund`                        | No, returns `success: false`              |
+| `reverseOrder()`        | `/reverse.do`                  | `reverse`                       | No, returns `success: false`              |
+
+All methods throw [`SatimValidationError`](/api/errors/#satimvalidationerror) for invalid input
+(before any request is sent) and [`SatimNetworkError`](/api/errors/#satimnetworkerror) for timeouts,
+transport failures, non-2xx HTTP responses and malformed JSON.
+
+### registerOrder()
+
+```ts nocheck
+registerOrder(params: RegisterOrderParams, options?: RequestOptions): Promise<RegisterOrderResponse>
+```
+
+Registers an order with SATIM and returns the SATIM `orderId` plus the `formUrl` of the hosted payment
+page. Redirect the customer to `formUrl`.
+
+<ParamTable
+  rows={[
+    { name: 'params.orderNumber', type: 'string', required: true, description: 'Your unique order reference. SATIM rejects a number it has already seen.' },
+    { name: 'params.amount', type: 'number', required: true, description: 'Amount in centimes (1 DZD = 100). Must be a positive integer.' },
+    { name: 'params.returnUrl', type: 'string', required: true, description: 'Where SATIM sends the customer after payment. Must parse as a URL.' },
+    { name: 'params.failUrl', type: 'string', default: 'returnUrl', description: 'Where SATIM sends the customer after a failed payment. Validated as a URL when set.' },
+    { name: 'params.description', type: 'string', description: 'Order description, sent only when provided.' },
+    { name: 'params.language', type: 'SatimLanguage', default: 'SatimLanguage.FR', description: 'Payment page language.' },
+    { name: 'params.currency', type: 'SatimCurrency', default: "'012' (DZD)", description: 'ISO 4217 numeric currency code.' },
+    { name: 'params.additionalParams', type: 'Record<string, string>', description: 'Extra values sent as `jsonParams` (JSON). Sanitized: see [`sanitizeStringRecord`](/api/utilities/#sanitizestringrecord).' },
+    { name: 'params.idempotencyKey', type: 'string', default: 'orderNumber', description: 'Key for in-flight de-duplication.' },
+    { name: 'options', type: 'RequestOptions', description: '`timeout`, `signal`, and `idempotencyKey` (takes precedence over `params.idempotencyKey`).' },
+  ]}
+/>
+
+**Fields sent to `/register.do`:** `orderNumber`, `amount`, `returnUrl`, `failUrl`, `currency`,
+`language`, `description` (if set), `jsonParams` (if `additionalParams` is set), plus credentials.
+
+**Returns** [`RegisterOrderResponse`](/api/types/#registerorderresponse): `{ orderId, formUrl }`.
+
+**Throws**
+
+- `SatimValidationError` (`field` is `orderNumber`, `amount`, `returnUrl` or `failUrl`, or a key path
+  inside `additionalParams`).
+- `SatimApiError` when SATIM answers with a non-zero `errorCode`, for example a duplicate order
+  number. `code` is `UNAUTHORIZED` for SATIM codes `5` and `401`, otherwise `API_ERROR`.
+- `SatimApiError` with `apiErrorCode: -1` and message `SATIM did not return orderId or formUrl` when the
+  response reports success but lacks either field.
+- `SatimNetworkError` for transport and HTTP failures.
+
+**Idempotency.** Concurrent calls that resolve to the same key share one in-flight request and receive
+the same result. The key is `options.idempotencyKey ?? params.idempotencyKey ?? params.orderNumber`.
+Completed calls are not cached. See [Idempotency](/advanced/idempotency/).
+
+```ts
+import { Satim, SatimLanguage, DZDToCentimes } from 'satim-node-sdk';
+
+declare const satim: Satim;
+
+const { orderId, formUrl } = await satim.registerOrder(
+  {
+    orderNumber: 'INV-2024-0042',
+    amount: DZDToCentimes(4500), // 450000 centimes
+    returnUrl: 'https://shop.example.dz/payment/return',
+    failUrl: 'https://shop.example.dz/payment/failed',
+    description: 'Order INV-2024-0042',
+    language: SatimLanguage.AR,
+    additionalParams: { customer_ref: 'C-1188' },
+  },
+  { timeout: 15_000 }
+);
+// orderId: SATIM's id, store it with your order
+// formUrl: send the customer here
+```
+
+### getOrderStatus()
+
+```ts nocheck
+getOrderStatus(params: GetOrderStatusParams, options?: RequestOptions): Promise<OrderStatusResponse>
+```
+
+Fetches the current state of an order. Call it from your server when the customer returns, and before
+you fulfil anything.
+
+<ParamTable
+  rows={[
+    { name: 'params.orderId', type: 'string', required: true, description: 'The SATIM `orderId` returned by `registerOrder()`.' },
+    { name: 'params.language', type: 'SatimLanguage', default: 'SatimLanguage.FR', description: 'Language for text fields in the response.' },
+    { name: 'options', type: 'RequestOptions', description: '`timeout` and `signal`.' },
+  ]}
+/>
+
+**Fields sent to `/getOrderStatusExtended.do`:** `orderId`, `language`, plus credentials.
+
+**Returns** [`OrderStatusResponse`](/api/types/#orderstatusresponse), a normalized view of SATIM's reply
+(numbers parsed, card details extracted) with the untouched payload in `raw`.
+
+**Throws** `SatimValidationError` (empty `orderId`), `SatimApiError` (non-zero `errorCode`),
+`SatimNetworkError`.
+
+```ts
+import { OrderStatus, getLocalizedMessage } from 'satim-node-sdk';
+
+const status = await satim.getOrderStatus({ orderId });
+
+if (satim.isPaymentSuccessful(status)) {
+  console.log('paid', status.amount, status.cardAuthInfo?.maskedPan);
+} else if (status.orderStatus === OrderStatus.DECLINED) {
+  console.log(getLocalizedMessage(status.actionCode, 'fr'));
+}
+```
+
+### confirmOrder()
+
+```ts nocheck
+confirmOrder(params: ConfirmOrderParams, options?: RequestOptions): Promise<ConfirmOrderResponse>
+```
+
+Captures a pre-authorized order (two-phase payments). See
+[Two-phase payments](/guides/two-phase-payments/).
+
+<ParamTable
+  rows={[
+    { name: 'params.orderId', type: 'string', required: true, description: 'SATIM `orderId`.' },
+    { name: 'params.amount', type: 'number', required: true, description: 'Amount to capture, in centimes. The type documentation states it must equal the original amount.' },
+    { name: 'params.language', type: 'SatimLanguage', default: 'SatimLanguage.FR', description: 'Response language.' },
+    { name: 'options', type: 'RequestOptions', description: '`timeout` and `signal`.' },
+  ]}
+/>
+
+**Fields sent to `/confirmOrder.do`:** `orderId`, `amount`, `language`, plus credentials.
+
+**Returns** [`ConfirmOrderResponse`](/api/types/#confirmorderresponse):
+`{ success, errorCode, errorMessage? }`. `success` is `errorCode === 0`.
+
+<Callout type="warning" title="Check success; this method does not throw on SATIM errors">
+  A refused capture comes back as `{ success: false, errorCode, errorMessage }`. The method's JSDoc lists
+  `SatimApiError`, but the implementation never throws it here. It still throws
+  `SatimValidationError` and `SatimNetworkError`.
+</Callout>
+
+```ts
+const result = await satim.confirmOrder({ orderId, amount: 450000 });
+if (!result.success) {
+  throw new Error(`Capture refused (${result.errorCode}): ${result.errorMessage ?? 'no message'}`);
+}
+```
+
+### refundOrder()
+
+```ts nocheck
+refundOrder(params: RefundOrderParams, options?: RequestOptions): Promise<RefundOrderResponse>
+```
+
+Refunds all or part of a captured payment.
+
+<ParamTable
+  rows={[
+    { name: 'params.orderId', type: 'string', required: true, description: 'SATIM `orderId`.' },
+    { name: 'params.amount', type: 'number', required: true, description: 'Amount to refund, in centimes. Positive integer.' },
+    { name: 'params.language', type: 'SatimLanguage', default: 'SatimLanguage.FR', description: 'Response language.' },
+    { name: 'options', type: 'RequestOptions', description: '`timeout` and `signal`.' },
+  ]}
+/>
+
+**Fields sent to `/refund.do`:** `orderId`, `amount`, `language`, plus credentials.
+
+**Returns** [`RefundOrderResponse`](/api/types/#refundorderresponse). Like `confirmOrder()`, business
+failures are returned as `success: false`, not thrown.
+
+```ts
+const refund = await satim.refundOrder({ orderId, amount: 100000 }); // 1,000.00 DZD
+console.log(refund.success ? 'refunded' : `refused: ${refund.errorCode}`);
+```
+
+<Callout type="note">
+  The SDK does not de-duplicate refunds. Guard against double refunds in your own database. See
+  [Refunds and reversals](/guides/refunds-and-reversals/).
+</Callout>
+
+### reverseOrder()
+
+```ts nocheck
+reverseOrder(params: ReverseOrderParams, options?: RequestOptions): Promise<ReverseOrderResponse>
+```
+
+Cancels (voids) an order before it is captured, releasing any amount held on the card.
+
+<ParamTable
+  rows={[
+    { name: 'params.orderId', type: 'string', required: true, description: 'SATIM `orderId`.' },
+    { name: 'params.language', type: 'SatimLanguage', default: 'SatimLanguage.FR', description: 'Response language.' },
+    { name: 'options', type: 'RequestOptions', description: '`timeout` and `signal`.' },
+  ]}
+/>
+
+**Fields sent to `/reverse.do`:** `orderId`, `language`, plus credentials.
+
+**Returns** [`ReverseOrderResponse`](/api/types/#reverseorderresponse), with business failures as
+`success: false`.
+
+```ts
+const { success, errorCode } = await satim.reverseOrder({ orderId });
+```
+
+### isPaymentSuccessful()
+
+```ts nocheck
+isPaymentSuccessful(status: OrderStatusResponse): boolean
+```
+
+Synchronous helper. Returns `true` when `status.orderStatus` is
+[`OrderStatus.AUTHORIZED`](/api/enums/#orderstatus) (`2`) or `OrderStatus.PRE_AUTHORIZED` (`1`), and
+`false` for every other state. It makes no request.
+
+<Callout type="note" title="Pre-authorized counts as successful">
+  `PRE_AUTHORIZED` means funds are held but not captured. If your terminal uses two-phase payments, you
+  still need `confirmOrder()` to collect the money.
+</Callout>
+
+```ts
+const status = await satim.getOrderStatus({ orderId });
+const paid = satim.isPaymentSuccessful(status);
+```
+
+## Related
+
+- [Types](/api/types/) for every parameter and response shape.
+- [Errors](/api/errors/) for the error classes and codes.
+- [Accept a payment](/guides/accept-a-payment/) for the full flow.

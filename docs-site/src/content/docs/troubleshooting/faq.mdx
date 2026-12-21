@@ -1,0 +1,78 @@
+---
+title: FAQ
+description: Answers to common questions about satim-node-sdk - webhooks, browsers, cards, currencies, frameworks, limitations and support.
+---
+
+## Is this an official SATIM SDK?
+
+No. It is an open-source project that is not affiliated with or endorsed by SATIM. You need your own
+merchant agreement and credentials.
+
+## Which cards are supported?
+
+The SDK talks to SATIM's payment API; which cards can pay (CIB, Edahabia) depends on SATIM and your
+merchant contract, not on the SDK.
+
+## Does SATIM call a webhook when a payment completes?
+
+The SDK does not implement or receive webhooks. The flow it supports is redirect-based: SATIM sends
+the customer back to your `returnUrl` or `failUrl`, and you call `getOrderStatus()`. Add a background
+reconciliation job for customers who never come back. See
+[Verify payments](/guides/verify-payments/#reconcile-in-the-background).
+
+## Can I use it in the browser, React Native or an edge runtime?
+
+Not in a browser or mobile app: requests contain your merchant password. On server-side runtimes
+other than Node.js, the SDK may work where `fetch`, `AbortController` and `URL` exist, but only
+Node.js 18+ is tested.
+
+## Can I collect card details on my own page?
+
+No. The SDK uses SATIM's hosted payment page (`formUrl`). Card details are entered on SATIM's page.
+
+## Which currencies are supported?
+
+`SatimCurrency` defines only the Algerian dinar (`DZD`, `'012'`). Amounts are in centimes.
+
+## Does it work with JavaScript, not just TypeScript?
+
+Yes. It ships compiled CommonJS: `const { Satim } = require('satim-node-sdk')`. ES module code can
+`import` it as well.
+
+## Does it support Express, NestJS, Fastify, Next.js...?
+
+It is framework-agnostic: it is a plain class with async methods. See the
+[Express](/examples/express/) and [NestJS](/examples/nestjs/) examples; other frameworks work the same
+way on the server side (for Next.js, in route handlers or server actions only).
+
+## Does it retry failed requests?
+
+Only if you enable it with `retries`. It is off by default. See
+[Timeouts and retries](/configuration/timeouts-and-retries/).
+
+## How do I see what the SDK is doing?
+
+Pass a `logger`. You will get request start, completion, retries and failures with metadata. See
+[Logging](/configuration/logging/).
+
+## How do I test without real payments?
+
+Mock `fetch` or use a local mock server in automated tests, and the SATIM sandbox for manual checks.
+See [Testing](/guides/testing/).
+
+## Known limitations
+
+- No webhook handling (redirect flow only).
+- No tokenization or recurring-payment APIs.
+- Idempotency covers only concurrent `registerOrder()` calls within one process.
+- Only `DZD` is defined as a currency.
+- Some SATIM response fields (such as `depositAmount` and `attributes`) are not mapped; read them from
+  `raw`.
+- `OperationTimeouts.token` and `SDKErrorCode.INVALID_SIGNATURE` are reserved and unused.
+
+## Where do I get help?
+
+- Bugs and feature requests: [GitHub issues](https://github.com/khalilbnd/satim-node/issues).
+- Security problems: the [private advisory form](https://github.com/khalilbnd/satim-node/security/advisories/new),
+  never a public issue.
+- Merchant accounts, credentials, test cards and gateway behavior: SATIM or your acquiring bank.

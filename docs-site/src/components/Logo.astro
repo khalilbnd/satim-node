@@ -1,0 +1,53 @@
+---
+/**
+ * Brand mark: a payment card seen face-on (magnetic stripe + chip) inside a
+ * rounded tile. Built from three shapes so it stays legible at 16×16.
+ * Same geometry as public/favicon.svg.
+ */
+interface Props {
+  size?: number;
+  withWordmark?: boolean;
+}
+const { size = 28, withWordmark = true } = Astro.props;
+---
+
+<span class="logo">
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 32 32"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <rect width="32" height="32" rx="8" fill="var(--accent)"></rect>
+    <rect x="6" y="9" width="20" height="4" rx="1" fill="var(--on-accent)"></rect>
+    <rect x="6" y="17" width="7" height="6" rx="1.5" fill="var(--on-accent)"></rect>
+  </svg>
+  {
+    withWordmark && (
+      <span class="wordmark">
+        satim<span class="wordmark-dim">-node</span>
+      </span>
+    )
+  }
+</span>
+
+<style>
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .wordmark {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .wordmark-dim {
+    color: var(--text-3);
+    font-weight: 500;
+  }
+</style>

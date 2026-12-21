@@ -1,0 +1,175 @@
+---
+/**
+ * Sequence diagram: actors as columns, messages as arrows between them.
+ * The figure also carries a text alternative (an ordered list) for screen readers.
+ */
+interface Message {
+  from: number;
+  to: number;
+  label: string;
+  /** Dashed line: a response or redirect. */
+  reply?: boolean;
+  /** Self-message note on one actor. */
+  note?: boolean;
+}
+interface Props {
+  actors: string[];
+  messages: Message[];
+  caption: string;
+}
+const { actors, messages, caption } = Astro.props;
+const n = actors.length;
+---
+
+<figure class="seq" style={`--n:${n}`}>
+  <div class="seq-scroll" aria-hidden="true">
+    <div class="seq-grid">
+      {actors.map((a, i) => <div class="actor" style={`grid-column:${i + 1}`}>{a}</div>)}
+      {
+        messages.map((m, row) => {
+          if (m.note || m.from === m.to) {
+            return (
+              <div class="note" style={`grid-column:${m.from + 1};grid-row:${row + 2}`}>
+                {m.label}
+              </div>
+            );
+          }
+          const lo = Math.min(m.from, m.to);
+          const hi = Math.max(m.from, m.to);
+          const dir = m.to > m.from ? 'right' : 'left';
+          return (
+            <div
+              class:list={['msg', dir, { reply: m.reply }]}
+              style={`grid-column:${lo + 1} / ${hi + 2};grid-row:${row + 2};--span:${hi - lo + 1}`}
+            >
+              <span class="label">{m.label}</span>
+              <span class="line" />
+            </div>
+          );
+        })
+      }
+      {
+        actors.map((_, i) => (
+          <div class="lifeline" style={`grid-column:${i + 1};grid-row:2 / ${messages.length + 2}`} />
+        ))
+      }
+    </div>
+  </div>
+  <ol class="visually-hidden">
+    {
+      messages.map((m) => (
+        <li>
+          {m.from === m.to || m.note
+            ? `${actors[m.from]}: ${m.label}`
+            : `${actors[m.from]} to ${actors[m.to]}: ${m.label}`}
+        </li>
+      ))
+    }
+  </ol>
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<style>
+  .seq {
+    margin: 1.75rem 0 2rem;
+  }
+  .seq-scroll {
+    overflow-x: auto;
+    padding: 18px 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+  }
+  .seq-grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(150px, 1fr));
+    row-gap: 6px;
+    min-width: calc(var(--n) * 150px);
+  }
+  .actor {
+    grid-row: 1;
+    justify-self: center;
+    z-index: 1;
+    padding: 6px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .lifeline {
+    justify-self: center;
+    width: 0;
+    border-left: 1.5px dashed var(--border-strong);
+    z-index: 0;
+  }
+  .msg {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    align-content: end;
+    padding: 0 calc(50% / var(--span));
+    min-height: 44px;
+  }
+  .label {
+    justify-self: center;
+    padding: 0 8px 3px;
+    font: 500 0.76rem/1.35 var(--font-mono);
+    color: var(--text);
+    text-align: center;
+    background: var(--bg-elev);
+  }
+  .line {
+    position: relative;
+    height: 0;
+    border-top: 1.5px solid var(--accent);
+  }
+  .reply .line {
+    border-top-style: dashed;
+    border-top-color: var(--text-3);
+  }
+  .line::after {
+    content: '';
+    position: absolute;
+    top: -5.5px;
+    border: 5px solid transparent;
+  }
+  .right .line::after {
+    right: -2px;
+    border-left: 8px solid var(--accent);
+    border-right: 0;
+  }
+  .left .line::after {
+    left: -2px;
+    border-right: 8px solid var(--accent);
+    border-left: 0;
+  }
+  .reply.right .line::after {
+    border-left-color: var(--text-3);
+  }
+  .reply.left .line::after {
+    border-right-color: var(--text-3);
+  }
+  .note {
+    z-index: 1;
+    justify-self: center;
+    align-self: center;
+    max-width: 92%;
+    margin: 8px 0;
+    padding: 5px 10px;
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+    border-radius: var(--radius-sm);
+    background: var(--warning-soft);
+    font-size: 0.76rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 0.82rem;
+    color: var(--text-3);
+    text-align: center;
+  }
+</style>

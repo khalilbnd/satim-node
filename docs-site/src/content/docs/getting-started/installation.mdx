@@ -1,0 +1,109 @@
+---
+title: Installation
+description: Install satim-node-sdk with npm, pnpm or yarn, check the Node.js and TypeScript requirements, and fix common install problems.
+---
+
+## Install the package
+
+<Tabs syncKey="pm">
+  <Tab label="npm">
+    ```bash
+    npm install satim-node-sdk
+    ```
+  </Tab>
+  <Tab label="pnpm">
+    ```bash
+    pnpm add satim-node-sdk
+    ```
+  </Tab>
+  <Tab label="yarn">
+    ```bash
+    yarn add satim-node-sdk
+    ```
+  </Tab>
+</Tabs>
+
+The package has **no runtime dependencies**. It ships compiled JavaScript (CommonJS) and its own
+TypeScript declarations, so there is no separate `@types` package to install.
+
+## Requirements
+
+| Requirement | Version | Why |
+| ----------- | ------- | --- |
+| Node.js     | 18 or newer (`engines: ">=18"`) | The SDK uses the built-in `fetch`, `AbortController` and `URL` |
+| Runtime     | Server-side only | Your SATIM password must never reach a browser |
+| TypeScript  | Optional | Types are bundled; plain JavaScript works too |
+
+The SDK is tested in CI on Node.js 18, 20 and 22. Node 18 and 20 have reached end of life upstream;
+prefer a maintained LTS release in production.
+
+<Callout type="danger" title="Never use it in the browser">
+  Every request carries your merchant username and password. Call SATIM only from your backend, and
+  keep credentials out of client bundles and public repositories.
+</Callout>
+
+## Import it
+
+<Tabs syncKey="module">
+  <Tab label="TypeScript / ESM">
+    ```ts
+    import { Satim, SatimLanguage, DZDToCentimes } from 'satim-node-sdk';
+    ```
+  </Tab>
+  <Tab label="CommonJS">
+    ```js
+    const { Satim, SatimLanguage, DZDToCentimes } = require('satim-node-sdk');
+    ```
+  </Tab>
+</Tabs>
+
+The package exposes a single entry point (`exports: { ".": ... }`). Everything public is exported from
+the root; deep imports such as `satim-node-sdk/dist/...` are blocked by the `exports` map and are not
+supported.
+
+Native ES modules can import it too: Node.js lets ESM code import CommonJS packages, and the named
+exports above resolve normally.
+
+## Verify the installation
+
+```bash
+node -e "const { Satim } = require('satim-node-sdk'); console.log(typeof Satim)"
+# function
+```
+
+To check that the package you downloaded was built by this repository's release workflow, verify its
+npm provenance attestation:
+
+```bash
+npm audit signatures
+```
+
+## Troubleshooting installation
+
+<details>
+  <summary>`fetch is not defined` or `AbortController is not defined`</summary>
+
+  You are on Node.js 16 or older. Upgrade to Node.js 18 or newer; the SDK has no polyfill fallback.
+</details>
+
+<details>
+  <summary>`npm warn EBADENGINE Unsupported engine`</summary>
+
+  Same cause: your Node.js version is below 18. Check it with `node --version`.
+</details>
+
+<details>
+  <summary>`Cannot find module 'satim-node-sdk/...'` or `ERR_PACKAGE_PATH_NOT_EXPORTED`</summary>
+
+  Import from `'satim-node-sdk'` only. Subpaths are not part of the public API.
+</details>
+
+<details>
+  <summary>TypeScript cannot find the types</summary>
+
+  Types are resolved from the package's `types` field. If you use `"moduleResolution": "bundler"`,
+  `"node16"` or `"nodenext"`, they are picked up automatically; with very old settings make sure
+  `"moduleResolution"` is not `"classic"`.
+</details>
+
+Next: [Quick start](/getting-started/quick-start/).

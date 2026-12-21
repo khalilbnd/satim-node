@@ -1,0 +1,80 @@
+---
+title: Environment variables
+description: The SDK reads no environment variables. Here is a conventional set of names, a validated loader, and how to keep credentials safe.
+---
+
+**The SDK does not read any environment variables.** Everything is passed explicitly to the `Satim`
+constructor. That keeps it predictable and testable, and lets you use whatever configuration system
+your app already has.
+
+## Conventional names
+
+These names are used throughout the documentation and examples. They are a convention, not a
+requirement.
+
+| Variable | Maps to | Example value |
+| -------- | ------- | ------------- |
+| `SATIM_USERNAME` | `username` | `your-merchant-username` |
+| `SATIM_PASSWORD` | `password` | `your-merchant-password` |
+| `SATIM_TERMINAL_ID` | `terminalId` | `your-terminal-id` |
+| `SATIM_ENV` | `sandbox` (`!== 'production'`) | `sandbox` |
+| `SATIM_API_URL` | `baseUrl` (optional) | `http://127.0.0.1:4010` |
+| `SATIM_ALLOW_INSECURE_HTTP` | `allowInsecureHttp` (optional) | `true` (local only) |
+| `APP_URL` | used to build `returnUrl` / `failUrl` | `https://shop.example.dz` |
+
+<Callout type="note">
+  The repository's README uses `SATIM_TERMINAL` and the Express example uses `SATIM_TERMINAL_ID`. Both
+  work, since you pass the value yourself; pick one name and use it consistently.
+</Callout>
+
+## A validated loader
+
+Read and check the variables once at startup, so a missing value fails fast:
+
+```ts title="config/satim.ts"
+import { Satim, type SatimConfig } from 'satim-node-sdk';
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}`);
+  return value;
+}
+
+const config: SatimConfig = {
+  username: required('SATIM_USERNAME'),
+  password: required('SATIM_PASSWORD'),
+  terminalId: required('SATIM_TERMINAL_ID'),
+  sandbox: process.env.SATIM_ENV !== 'production',
+};
+
+if (process.env.SATIM_API_URL) {
+  config.baseUrl = process.env.SATIM_API_URL;
+  config.allowInsecureHttp = process.env.SATIM_ALLOW_INSECURE_HTTP === 'true';
+}
+
+export const satim = new Satim(config);
+```
+
+The SDK is compiled with `exactOptionalPropertyTypes`, which is why the example sets `baseUrl` only
+when it has a value instead of passing `undefined`.
+
+## Loading a .env file
+
+Node.js 20.6 and later can load a file directly:
+
+```bash
+node --env-file=.env server.js
+```
+
+On older versions, use a loader such as `dotenv` in your application. (The SDK itself depended on
+`dotenv` before 1.2.0; it no longer does.)
+
+## Keeping credentials safe
+
+- Add `.env` to `.gitignore`. Commit a `.env.example` with placeholder values only.
+- In production, inject variables from your platform's secret store rather than a file on disk.
+- Use different credentials per environment, and rotate them if they ever appear in a log, ticket or
+  commit.
+- Never expose them to the browser: no `NEXT_PUBLIC_`, `VITE_` or similar prefixes.
+
+See [Security](/advanced/security/) for more.

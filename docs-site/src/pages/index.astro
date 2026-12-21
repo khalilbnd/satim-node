@@ -1,0 +1,442 @@
+---
+import { Code } from 'astro:components';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+import { SITE } from '../lib/site';
+
+const example = `import { Satim, DZDToCentimes } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: process.env.SATIM_USERNAME!,
+  password: process.env.SATIM_PASSWORD!,
+  terminalId: process.env.SATIM_TERMINAL_ID!,
+  sandbox: true,
+});
+
+// 1. Register the order, then redirect the customer to formUrl
+const { orderId, formUrl } = await satim.registerOrder({
+  orderNumber: 'INV-1042',
+  amount: DZDToCentimes(2500), // 2,500.00 DZD
+  returnUrl: 'https://shop.example.dz/payment/return',
+});
+
+// 2. On return, verify server-side before fulfilling
+const status = await satim.getOrderStatus({ orderId });
+if (satim.isPaymentSuccessful(status)) {
+  // mark INV-1042 as paid
+}`;
+
+const FEATURES = [
+  {
+    title: 'Typed end to end',
+    body: 'Every request, response, enum and error is a TypeScript type. Strict mode, no any.',
+    href: '/api/types/',
+  },
+  {
+    title: 'Zero runtime dependencies',
+    body: 'Built on the native fetch and AbortController in Node.js 18+. Nothing extra in your supply chain.',
+    href: '/getting-started/installation/',
+  },
+  {
+    title: 'Safe by default',
+    body: 'HTTPS enforced, credentials never logged, prototype-pollution checks, retries off unless you opt in.',
+    href: '/advanced/security/',
+  },
+  {
+    title: 'Structured errors',
+    body: 'Branch on SDKErrorCode and SATIM codes instead of parsing messages. Timeouts and HTTP failures are distinct.',
+    href: '/guides/error-handling/',
+  },
+  {
+    title: 'Duplicate-submit protection',
+    body: 'Concurrent registerOrder calls with the same key share one request, so double-clicks do not double-register.',
+    href: '/advanced/idempotency/',
+  },
+  {
+    title: 'Arabic, French and English',
+    body: 'Localized messages for common SATIM action codes, ready to show to your customers.',
+    href: '/guides/localization/',
+  },
+];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: SITE.name,
+  description: SITE.description,
+  codeRepository: SITE.repo,
+  programmingLanguage: 'TypeScript',
+  runtimePlatform: 'Node.js',
+  license: 'https://opensource.org/licenses/MIT',
+  version: SITE.version,
+  url: new URL('/', Astro.site).href,
+};
+---
+
+<BaseLayout
+  title="satim-node-sdk: Node.js SDK for the SATIM payment gateway"
+  description={SITE.description}
+  ogType="website"
+  jsonLd={jsonLd}
+  bareTitle
+>
+  <Header showMenuButton={false} />
+  <main id="content" class="home">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">
+          <span class="dot" aria-hidden="true"></span> v{SITE.version} · MIT · Node.js 18+
+        </p>
+        <h1 id="hero-title">Accept CIB and Edahabia payments from Node.js</h1>
+        <p class="lede">
+          A typed, zero-dependency client for the SATIM payment gateway. Register orders, verify payments,
+          capture, refund and reverse, with errors you can actually handle.
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="/getting-started/quick-start/">
+            Quick start <Icon name="arrowRight" size={16} />
+          </a>
+          <a class="btn" href="/api/overview/">API reference</a>
+        </div>
+        <div class="install" aria-label="Install command">
+          <code><span class="prompt" aria-hidden="true">$</span> npm install satim-node-sdk</code>
+          <button class="install-copy icon-btn" type="button" aria-label="Copy install command" data-copy="npm install satim-node-sdk">
+            <Icon name="copy" size={16} />
+          </button>
+        </div>
+      </div>
+      <div class="hero-code">
+        <div class="code-head" aria-hidden="true">checkout.ts</div>
+        <Code code={example} lang="ts" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
+      </div>
+    </section>
+
+    <section class="features" aria-labelledby="features-title">
+      <h2 id="features-title" class="section-title">What the SDK handles for you</h2>
+      <ul class="feature-grid">
+        {
+          FEATURES.map((f) => (
+            <li>
+              <a href={f.href}>
+                <span class="f-title">{f.title}</span>
+                <span class="f-body">{f.body}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="flow-section" aria-labelledby="flow-title">
+      <h2 id="flow-title" class="section-title">How a payment works</h2>
+      <ol class="flow-steps">
+        <li>
+          <span class="n">1</span>
+          <div>
+            <p class="s-title">Register</p>
+            <p><code>registerOrder()</code> creates the order at SATIM and returns a <code>formUrl</code>.</p>
+          </div>
+        </li>
+        <li>
+          <span class="n">2</span>
+          <div>
+            <p class="s-title">Redirect</p>
+            <p>The customer pays on SATIM's hosted page. Card data never touches your server.</p>
+          </div>
+        </li>
+        <li>
+          <span class="n">3</span>
+          <div>
+            <p class="s-title">Return</p>
+            <p>SATIM sends the customer back to your <code>returnUrl</code> or <code>failUrl</code>.</p>
+          </div>
+        </li>
+        <li>
+          <span class="n">4</span>
+          <div>
+            <p class="s-title">Verify</p>
+            <p><code>getOrderStatus()</code> confirms the result server-side before you fulfil.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="flow-more"><a href="/concepts/payment-lifecycle/">Read about the payment lifecycle <Icon name="arrowRight" size={14} /></a></p>
+    </section>
+
+    <section class="paths" aria-labelledby="paths-title">
+      <h2 id="paths-title" class="section-title">Where to go next</h2>
+      <div class="path-grid">
+        <a href="/guides/accept-a-payment/"><span>Guide</span>Accept your first payment</a>
+        <a href="/configuration/environments/"><span>Configuration</span>Sandbox vs production</a>
+        <a href="/examples/express/"><span>Example</span>Express integration</a>
+        <a href="/troubleshooting/common-errors/"><span>Troubleshooting</span>Common errors</a>
+      </div>
+    </section>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy ?? '');
+        btn.setAttribute('aria-label', 'Copied');
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.setAttribute('aria-label', 'Copy install command');
+          btn.classList.remove('copied');
+        }, 1500);
+      } catch {
+        /* clipboard unavailable */
+      }
+    });
+  });
+</script>
+
+<style>
+  .home {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 56px;
+    align-items: center;
+    padding: 72px 0 64px;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 18px;
+    font: 500 0.8rem var(--font-mono);
+    color: var(--text-2);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.2rem, 1.5rem + 2.6vw, 3.4rem);
+    line-height: 1.06;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .lede {
+    margin: 20px 0 0;
+    max-width: 34rem;
+    font-size: 1.15rem;
+    line-height: 1.6;
+    color: var(--text-2);
+  }
+  .cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 30px;
+  }
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 22px;
+    padding: 4px 4px 4px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elev);
+  }
+  .install code {
+    font: 400 0.88rem var(--font-mono);
+  }
+  .prompt {
+    color: var(--text-3);
+    margin-right: 6px;
+  }
+  .install-copy {
+    width: 32px;
+    height: 32px;
+  }
+  .install-copy:global(.copied) {
+    color: var(--accent);
+  }
+  .hero-code {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--code-bg);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .code-head {
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-subtle);
+    font: 400 0.78rem var(--font-mono);
+    color: var(--text-2);
+  }
+  .hero-code :global(.astro-code) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 0.8rem;
+    line-height: 1.65;
+  }
+
+  .section-title {
+    margin: 0 0 22px;
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+  .features,
+  .flow-section,
+  .paths {
+    padding: 56px 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 8px;
+  }
+  .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--border);
+    overflow: hidden;
+  }
+  .feature-grid a {
+    display: grid;
+    gap: 6px;
+    height: 100%;
+    padding: 22px 22px 24px;
+    background: var(--bg-elev);
+    color: var(--text);
+    text-decoration: none;
+    transition: background 0.15s var(--ease);
+  }
+  .feature-grid a:hover {
+    background: var(--bg-subtle);
+  }
+  .f-title {
+    font-weight: 600;
+  }
+  .f-body {
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--text-2);
+  }
+
+  .flow-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: none;
+  }
+  .flow-steps li {
+    display: flex;
+    gap: 12px;
+  }
+  .n {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--accent);
+    color: var(--accent-text);
+    font: 600 0.8rem var(--font-mono);
+  }
+  .flow-steps p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .flow-steps .s-title {
+    margin-bottom: 4px;
+    font-weight: 600;
+    color: var(--text);
+    font-size: 1rem;
+  }
+  .flow-steps code,
+  .lede code {
+    font: 400 0.85em var(--font-mono);
+    padding: 0.1em 0.3em;
+    border-radius: 4px;
+    background: var(--code-inline-bg);
+  }
+  .flow-more {
+    margin: 22px 0 0;
+  }
+  .flow-more a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .path-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .path-grid a {
+    display: grid;
+    gap: 4px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.15s var(--ease);
+  }
+  .path-grid a:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .path-grid span {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-3);
+  }
+
+  @media (max-width: 980px) {
+    .hero {
+      grid-template-columns: 1fr;
+      gap: 36px;
+      padding-top: 48px;
+    }
+    .feature-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .flow-steps,
+    .path-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 600px) {
+    .feature-grid,
+    .flow-steps,
+    .path-grid {
+      grid-template-columns: 1fr;
+    }
+    .install {
+      max-width: 100%;
+    }
+  }
+</style>

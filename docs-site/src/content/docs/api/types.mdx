@@ -1,0 +1,267 @@
+---
+title: Types
+description: Every exported TypeScript interface - configuration, request params, responses, card details and the raw SATIM payload.
+---
+
+All interfaces are exported from the package root as type-only exports. Configuration types come first, then request parameters, then responses.
+
+```ts
+import type { SatimConfig, RegisterOrderParams, OrderStatusResponse } from 'satim-node-sdk';
+```
+
+## SatimConfig
+
+Options for the [`Satim` constructor](/api/satim/#constructor). Only the three credentials are
+required.
+
+<ParamTable
+  rows={[
+    { name: 'username', type: 'string', required: true, description: 'Merchant username issued by SATIM. Sent as the `userName` form field.' },
+    { name: 'password', type: 'string', required: true, description: 'Merchant password issued by SATIM. Keep it server-side.' },
+    { name: 'terminalId', type: 'string', required: true, description: 'Terminal ID issued by SATIM.' },
+    { name: 'sandbox', type: 'boolean', default: 'false', description: 'Use the SATIM test environment (`https://test.satim.dz/payment/rest`) instead of production (`https://satim.dz/payment/rest`). Ignored when `baseUrl` is set.' },
+    { name: 'timeout', type: 'number', default: '30000', description: 'Default request timeout in milliseconds. Positive integer.' },
+    { name: 'timeouts', type: 'OperationTimeouts', description: 'Per-operation timeouts. See [`OperationTimeouts`](#operationtimeouts).' },
+    { name: 'baseUrl', type: 'string', description: 'Custom API base URL. Overrides `sandbox`. A trailing slash is removed. Must be `https:` unless `allowInsecureHttp` is true.' },
+    { name: 'allowInsecureHttp', type: 'boolean', default: 'false', description: 'Allow an `http://` `baseUrl`, for local mock servers only.' },
+    { name: 'logger', type: 'SatimLogger', description: 'Receives request metadata only. See [`SatimLogger`](#satimlogger).' },
+    { name: 'retries', type: 'RetryConfig', description: 'Retry policy. Retries are off unless configured. See [`RetryConfig`](#retryconfig).' },
+    { name: 'verifySsl', type: 'boolean', default: 'true', deprecated: true, description: 'Ignored. Passing `false` only triggers a `logger.warn`; TLS verification cannot be disabled.' },
+    { name: 'debug', type: 'boolean', deprecated: true, description: 'Has no effect. The SDK never writes to the console; use `logger`.' },
+  ]}
+/>
+
+## SatimLogger
+
+An optional logger. Every method is optional; implement the levels you care about. The SDK passes a
+message and a metadata object containing only `endpoint`, `status`, `durationMs`, `requestId`,
+`operation`, `attempt` and `delayMs` (depending on the event). It never passes payloads, credentials or
+card data. See [Logging](/configuration/logging/).
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'debug', type: '(message: string, meta?: Record<string, unknown>) => void', description: 'Request started.' },
+    { name: 'info', type: '(message: string, meta?: Record<string, unknown>) => void', description: 'Request completed.' },
+    { name: 'warn', type: '(message: string, meta?: Record<string, unknown>) => void', description: 'Retry scheduled, timeout, rate limit, deprecated `verifySsl: false`.' },
+    { name: 'error', type: '(message: string, meta?: Record<string, unknown>) => void', description: 'Unauthorized, other HTTP errors, invalid JSON, network errors.' },
+  ]}
+/>
+
+## OperationTimeouts
+
+Per-operation timeout overrides in milliseconds. Each value must be a positive integer. A per-request
+`timeout` in [`RequestOptions`](#requestoptions) takes precedence, and [`SatimConfig`](#satimconfig)
+`timeout` is the fallback.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'registerOrder', type: 'number', description: 'Used by `registerOrder()`.' },
+    { name: 'status', type: 'number', description: 'Used by `getOrderStatus()`.' },
+    { name: 'confirmOrder', type: 'number', description: 'Used by `confirmOrder()`.' },
+    { name: 'refund', type: 'number', description: 'Used by `refundOrder()`.' },
+    { name: 'reverse', type: 'number', description: 'Used by `reverseOrder()`.' },
+    { name: 'token', type: 'number', description: 'Reserved. Accepted and validated, but no current method uses it.' },
+  ]}
+/>
+
+## RetryConfig
+
+Retry policy for transient failures. Without it, `maxRetries` is `0` and nothing is retried. Delays grow
+exponentially: `baseDelayMs * 2 ** attempt` (200, 400, 800 ms with the default base).
+
+<ParamTable
+  rows={[
+    { name: 'maxRetries', type: 'number', default: '0', description: 'Retries after the first attempt.' },
+    { name: 'baseDelayMs', type: 'number', default: '200', description: 'Base delay for exponential backoff.' },
+    { name: 'retryOnNetworkError', type: 'boolean', default: 'true', description: 'When `false`, nothing is retried even if `maxRetries > 0`.' },
+  ]}
+/>
+
+Only `SatimNetworkError`s with code `NETWORK_ERROR`, `TIMEOUT` or `RATE_LIMIT`, or an HTTP status of 500
+or above, are retried. SATIM business errors and other 4xx responses never are. See
+[Timeouts and retries](/configuration/timeouts-and-retries/).
+
+## RequestOptions
+
+The optional second argument of every `Satim` method.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'timeout', type: 'number', description: 'Timeout for this call in milliseconds. Overrides operation and global timeouts.' },
+    { name: 'signal', type: 'AbortSignal', description: 'Cancels the request. An abort is reported as a `SatimNetworkError` with code `TIMEOUT`.' },
+    { name: 'idempotencyKey', type: 'string', description: 'Only used by `registerOrder()`. Concurrent calls with the same key share one request.' },
+  ]}
+/>
+
+## RegisterOrderParams
+
+Input of [`registerOrder()`](/api/satim/#registerorder).
+
+<ParamTable
+  rows={[
+    { name: 'orderNumber', type: 'string', required: true, description: 'Your unique order reference. Must be non-empty.' },
+    { name: 'amount', type: 'number', required: true, description: 'Amount in centimes. Positive integer.' },
+    { name: 'returnUrl', type: 'string', required: true, description: 'Redirect after a successful payment. Must parse as a URL.' },
+    { name: 'failUrl', type: 'string', default: 'returnUrl', description: 'Redirect after a failed payment.' },
+    { name: 'description', type: 'string', description: 'Order description shown to the payer.' },
+    { name: 'language', type: 'SatimLanguage', default: 'FR', description: 'Payment page language.' },
+    { name: 'currency', type: 'SatimCurrency', default: "'012'", description: 'Currency code. DZD is the only defined value.' },
+    { name: 'additionalParams', type: 'Record<string, string>', description: 'Sent as JSON in `jsonParams`. Values must be strings; dangerous keys are rejected.' },
+    { name: 'idempotencyKey', type: 'string', default: 'orderNumber', description: 'Key for in-flight de-duplication.' },
+  ]}
+/>
+
+## GetOrderStatusParams
+
+Input of [`getOrderStatus()`](/api/satim/#getorderstatus).
+
+<ParamTable
+  rows={[
+    { name: 'orderId', type: 'string', required: true, description: 'SATIM `orderId` from `registerOrder()`.' },
+    { name: 'language', type: 'SatimLanguage', default: 'FR', description: 'Response language.' },
+  ]}
+/>
+
+## ConfirmOrderParams
+
+Input of [`confirmOrder()`](/api/satim/#confirmorder).
+
+<ParamTable
+  rows={[
+    { name: 'orderId', type: 'string', required: true, description: 'SATIM `orderId`.' },
+    { name: 'amount', type: 'number', required: true, description: 'Amount to capture in centimes; documented as equal to the original amount.' },
+    { name: 'language', type: 'SatimLanguage', default: 'FR', description: 'Response language.' },
+  ]}
+/>
+
+## RefundOrderParams
+
+Input of [`refundOrder()`](/api/satim/#refundorder).
+
+<ParamTable
+  rows={[
+    { name: 'orderId', type: 'string', required: true, description: 'SATIM `orderId`.' },
+    { name: 'amount', type: 'number', required: true, description: 'Amount to refund in centimes.' },
+    { name: 'language', type: 'SatimLanguage', default: 'FR', description: 'Response language.' },
+  ]}
+/>
+
+## ReverseOrderParams
+
+Input of [`reverseOrder()`](/api/satim/#reverseorder).
+
+<ParamTable
+  rows={[
+    { name: 'orderId', type: 'string', required: true, description: 'SATIM `orderId`.' },
+    { name: 'language', type: 'SatimLanguage', default: 'FR', description: 'Response language.' },
+  ]}
+/>
+
+## RegisterOrderResponse
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'orderId', type: 'string', required: true, description: 'SATIM order id. Store it; every other call needs it.' },
+    { name: 'formUrl', type: 'string', required: true, description: 'Hosted payment page. Redirect the customer here.' },
+  ]}
+/>
+
+## OrderStatusResponse
+
+Returned by [`getOrderStatus()`](/api/satim/#getorderstatus). The SDK normalizes SATIM's
+string-or-number fields:
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'orderStatus', type: 'OrderStatus', required: true, description: 'Order state, `0`–`6`. `REGISTERED` (0) if SATIM omits it. See [`OrderStatus`](/api/enums/#orderstatus).' },
+    { name: 'orderNumber', type: 'string', required: true, description: 'Your order number, or an empty string if absent.' },
+    { name: 'orderDescription', type: 'string', description: 'Description, when SATIM returns one.' },
+    { name: 'amount', type: 'number', required: true, description: 'Amount in centimes. `0` if absent or not numeric.' },
+    { name: 'currency', type: 'string', required: true, description: "Currency code; `'012'` if absent." },
+    { name: 'date', type: 'string', description: 'Transaction date as returned by SATIM.' },
+    { name: 'actionCode', type: 'number', required: true, description: 'SATIM action code; `0` if absent, `-1` if not numeric. See [Action codes](/api/action-codes/).' },
+    { name: 'actionCodeDescription', type: 'string', description: 'SATIM text for the action code.' },
+    { name: 'cardAuthInfo', type: 'CardAuthInfo', description: 'Card details. Present only when at least one field was returned.' },
+    { name: 'raw', type: 'Record<string, unknown>', required: true, description: 'The full SATIM response, for fields the SDK does not map.' },
+  ]}
+/>
+
+## ConfirmOrderResponse
+
+Returned by [`confirmOrder()`](/api/satim/#confirmorder). Same shape as the two types below.
+
+## RefundOrderResponse
+
+Returned by [`refundOrder()`](/api/satim/#refundorder).
+
+## ReverseOrderResponse
+
+Returned by [`reverseOrder()`](/api/satim/#reverseorder).
+
+All three share this shape. The methods return them instead of throwing on SATIM business errors.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'success', type: 'boolean', required: true, description: '`true` when `errorCode` is `0`.' },
+    { name: 'errorCode', type: 'number', required: true, description: 'SATIM error code; `0` on success (also when SATIM omits it).' },
+    { name: 'errorMessage', type: 'string', description: 'SATIM message, when provided.' },
+  ]}
+/>
+
+## CardAuthInfo
+
+Card details extracted from `cardAuthInfo` in the status response. Each field is present only when
+SATIM returned it.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'maskedPan', type: 'string', description: "Masked card number, from SATIM's `pan` (or `maskedPan`) field." },
+    { name: 'expiration', type: 'string', description: 'Card expiry as returned by SATIM.' },
+    { name: 'cardholderName', type: 'string', description: 'Name on the card.' },
+    { name: 'approvalCode', type: 'string', description: 'Authorization approval code.' },
+    { name: 'authCode', type: 'string', description: 'Authorization code.' },
+  ]}
+/>
+
+## SatimRawResponse
+
+The loose shape of a SATIM JSON reply before normalization. Numeric fields may arrive as strings. You
+see it through `OrderStatusResponse.raw` and `SatimApiError.raw`.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'errorCode', type: 'string | number', description: '`0` (or absent) means success.' },
+    { name: 'errorMessage', type: 'string', description: 'Message for a non-zero `errorCode`.' },
+    { name: 'orderId', type: 'string', description: 'From `register.do`.' },
+    { name: 'formUrl', type: 'string', description: 'From `register.do`.' },
+    { name: 'orderStatus', type: 'string | number', description: 'Order state.' },
+    { name: 'orderNumber', type: 'string', description: 'Merchant order number.' },
+    { name: 'amount', type: 'string | number', description: 'Amount in centimes.' },
+    { name: 'currency', type: 'string', description: 'Currency code.' },
+    { name: 'depositAmount', type: 'string | number', description: 'Captured amount, when SATIM returns it. Not mapped; read it from `raw`.' },
+    { name: 'date', type: 'string', description: 'Transaction date.' },
+    { name: 'actionCode', type: 'string | number', description: 'Action code.' },
+    { name: 'actionCodeDescription', type: 'string', description: 'Action code text.' },
+    { name: 'cardAuthInfo', type: 'Record<string, string>', description: 'Raw card details.' },
+    { name: 'attributes', type: 'Array<{ name: string; value: string }>', description: 'Extra attributes. Not mapped; read it from `raw`.' },
+  ]}
+/>
+
+It also has an index signature (`[key: string]: unknown`), so unknown fields are preserved.
+
+```ts
+import type { OrderStatusResponse } from 'satim-node-sdk';
+
+function depositAmount(status: OrderStatusResponse): number | undefined {
+  const value = status.raw['depositAmount'];
+  return value === undefined ? undefined : Number(value);
+}
+```

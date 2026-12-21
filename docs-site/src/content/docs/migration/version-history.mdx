@@ -1,0 +1,38 @@
+---
+title: Version history
+description: Every published release of satim-node-sdk with its date and the most important changes.
+---
+
+Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Dates are npm publication
+dates. The full log is in
+[CHANGELOG.md](https://github.com/khalilbnd/satim-node/blob/main/CHANGELOG.md).
+
+## 1.2.1
+
+<Badge text="latest" variant="accent" /> **21 December 2026.** Maintenance release; no API changes.
+
+- Bug fix: dependency security fixes and in-range updates.
+- Bug fix: the release tooling now matches the repository's unprefixed git tags.
+- Published from GitHub Actions with npm Trusted Publishing and a provenance attestation.
+
+## 1.2.0
+
+**18 July 2026.** Security hardening release.
+
+- **Security:** Axios replaced by the native Fetch API (zero runtime dependencies); no console logging;
+  payloads never logged; prototype-pollution protection for `additionalParams`; HTTPS enforcement;
+  `verifySsl: false` deprecated and ignored.
+- **Added:** `SDKError` and `SDKErrorCode`; injectable `logger`; per-operation and per-request
+  timeouts; opt-in `retries`; in-flight idempotency for `registerOrder()`.
+- **Changed:** Node.js 18 or newer required; stricter TypeScript settings; an `exports` map.
+- **Deprecated:** `debug` and `verifySsl`.
+
+Contains breaking changes for some users. See [Upgrading from 1.1 to 1.2](/migration/v1-1-to-v1-2/).
+
+## 1.1.1
+
+**19 April 2026.** Axios-based release. Runtime dependencies: `axios`, `qs`, `dotenv`.
+
+## 1.1.0
+
+**19 April 2026.** First version published to npm. Axios-based.

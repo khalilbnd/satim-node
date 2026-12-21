@@ -1,0 +1,88 @@
+---
+title: API reference
+sidebarLabel: Overview
+description: Every public export of satim-node-sdk - the Satim class, types, enums, errors and utilities - with links to the full reference.
+---
+
+Everything public is exported from the package root. Nothing else (deep paths, internal modules) is
+part of the API.
+
+```ts
+import {
+  Satim,
+  SatimLanguage,
+  SatimCurrency,
+  OrderStatus,
+  SDKError,
+  SDKErrorCode,
+  DZDToCentimes,
+  centimesToDZD,
+  getLocalizedMessage,
+} from 'satim-node-sdk';
+```
+
+## Client
+
+| Export | Kind | Description |
+| ------ | ---- | ----------- |
+| [`Satim`](/api/satim/) | class | The client: `registerOrder`, `getOrderStatus`, `confirmOrder`, `refundOrder`, `reverseOrder`, `isPaymentSuccessful` |
+
+## Enums
+
+| Export | Description |
+| ------ | ----------- |
+| [`SatimCurrency`](/api/enums/#satimcurrency) | Currency codes (`DZD`) |
+| [`SatimLanguage`](/api/enums/#satimlanguage) | `AR`, `FR`, `EN` |
+| [`OrderStatus`](/api/enums/#orderstatus) | Order states `0`–`6` |
+| [`SDKErrorCode`](/api/errors/#sdkerrorcode) | Error categories |
+
+## Errors
+
+| Export | Description |
+| ------ | ----------- |
+| [`SDKError`](/api/errors/#sdkerror) | Base class of every SDK error |
+| [`SatimError`](/api/errors/#satimerror) | Backwards-compatible base |
+| [`SatimApiError`](/api/errors/#satimapierror) | SATIM refused the request |
+| [`SatimNetworkError`](/api/errors/#satimnetworkerror) | Timeout, transport, HTTP or JSON failure |
+| [`SatimConfigError`](/api/errors/#satimconfigerror) | Invalid constructor configuration |
+| [`SatimValidationError`](/api/errors/#satimvalidationerror) | Invalid method argument |
+| [`SDKErrorOptions`](/api/errors/#sdkerroroptions) | type: `SDKError` constructor options |
+
+## Functions
+
+| Export | Description |
+| ------ | ----------- |
+| [`DZDToCentimes`](/api/utilities/#dzdtocentimes) | Dinars to centimes |
+| [`centimesToDZD`](/api/utilities/#centimestodzd) | Centimes to dinars |
+| [`getLocalizedMessage`](/api/utilities/#getlocalizedmessage) | Action code to AR / FR / EN message |
+| [`sanitizeObject`](/api/utilities/#sanitizeobject) | Advanced: safe copy of untrusted objects |
+| [`sanitizeStringRecord`](/api/utilities/#sanitizestringrecord) | Advanced: sanitize a string record |
+
+## Types
+
+| Export | Used for |
+| ------ | -------- |
+| [`SatimConfig`](/api/types/#satimconfig) | Constructor options |
+| [`SatimLogger`](/api/types/#satimlogger) | `logger` option |
+| [`OperationTimeouts`](/api/types/#operationtimeouts) | `timeouts` option |
+| [`RetryConfig`](/api/types/#retryconfig) | `retries` option |
+| [`RequestOptions`](/api/types/#requestoptions) | Second argument of every method |
+| [`RegisterOrderParams`](/api/types/#registerorderparams) | `registerOrder()` input |
+| [`RegisterOrderResponse`](/api/types/#registerorderresponse) | `registerOrder()` result |
+| [`GetOrderStatusParams`](/api/types/#getorderstatusparams) | `getOrderStatus()` input |
+| [`OrderStatusResponse`](/api/types/#orderstatusresponse) | `getOrderStatus()` result |
+| [`CardAuthInfo`](/api/types/#cardauthinfo) | Card details in a status |
+| [`ConfirmOrderParams`](/api/types/#confirmorderparams) | `confirmOrder()` input |
+| [`ConfirmOrderResponse`](/api/types/#confirmorderresponse) | `confirmOrder()` result |
+| [`RefundOrderParams`](/api/types/#refundorderparams) | `refundOrder()` input |
+| [`RefundOrderResponse`](/api/types/#refundorderresponse) | `refundOrder()` result |
+| [`ReverseOrderParams`](/api/types/#reverseorderparams) | `reverseOrder()` input |
+| [`ReverseOrderResponse`](/api/types/#reverseorderresponse) | `reverseOrder()` result |
+| [`SatimRawResponse`](/api/types/#satimrawresponse) | Shape of SATIM's raw JSON |
+
+Also see [Action codes](/api/action-codes/) for the messages `getLocalizedMessage()` returns.
+
+<Callout type="note" title="Coverage is checked automatically">
+  A script reads the package's real exports with the TypeScript compiler and fails the docs build if
+  any export, method or property is missing from this reference.
+</Callout>

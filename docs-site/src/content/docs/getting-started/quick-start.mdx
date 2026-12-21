@@ -1,0 +1,83 @@
+---
+title: Quick start
+description: Take a first payment against the SATIM sandbox in four steps - configure the client, register an order, redirect, and verify.
+---
+
+This page gets a sandbox payment working end to end. You need test credentials (username, password and
+terminal ID) issued by SATIM for the test environment.
+
+<Steps>
+
+1. **Store your credentials in environment variables**
+
+   ```bash title=".env"
+   SATIM_USERNAME=your-test-username
+   SATIM_PASSWORD=your-test-password
+   SATIM_TERMINAL_ID=your-test-terminal-id
+   ```
+
+   The SDK does not read environment variables itself. Load them however your app does (for example
+   `node --env-file=.env` on Node.js 20.6+, or the `dotenv` package) and pass them to the constructor.
+   Keep `.env` out of version control.
+
+2. **Create the client**
+
+   ```ts title="satim.ts"
+   import { Satim } from 'satim-node-sdk';
+
+   export const satim = new Satim({
+     username: process.env.SATIM_USERNAME ?? '',
+     password: process.env.SATIM_PASSWORD ?? '',
+     terminalId: process.env.SATIM_TERMINAL_ID ?? '',
+     sandbox: true, // https://test.satim.dz/payment/rest
+   });
+   ```
+
+   The constructor validates the configuration and throws a `SatimConfigError` if a credential is
+   empty. It does not contact SATIM.
+
+3. **Register an order and redirect the customer**
+
+   ```ts
+   import { DZDToCentimes } from 'satim-node-sdk';
+
+   const { orderId, formUrl } = await satim.registerOrder({
+     orderNumber: 'ORDER-1001', // unique in your system
+     amount: DZDToCentimes(2500), // 2,500.00 DZD -> 250000 centimes
+     returnUrl: 'https://shop.example.dz/payment/return',
+     failUrl: 'https://shop.example.dz/payment/failed',
+   });
+
+   // 1. Save orderId next to ORDER-1001 in your database.
+   // 2. Redirect the customer's browser to formUrl.
+   ```
+
+   The customer enters their card details on SATIM's page, never on yours.
+
+4. **Verify the payment when the customer comes back**
+
+   SATIM redirects the browser to your `returnUrl` (or `failUrl`) with the SATIM `orderId` in the query
+   string. Never trust the redirect alone; ask SATIM:
+
+   ```ts
+   const status = await satim.getOrderStatus({ orderId });
+
+   if (satim.isPaymentSuccessful(status)) {
+     // mark ORDER-1001 as paid
+   } else {
+     // show a failure message, let the customer retry
+   }
+   ```
+
+</Steps>
+
+That is the whole integration. Everything else in these docs builds on these four steps.
+
+## Where to go next
+
+<Cards>
+  <LinkCard title="Accept a payment" href="/guides/accept-a-payment/">The production version of this flow, with persistence and error handling.</LinkCard>
+  <LinkCard title="Verify payments" href="/guides/verify-payments/">Handle every order state and the redirect race.</LinkCard>
+  <LinkCard title="Error handling" href="/guides/error-handling/">Which errors to expect and how to react to each.</LinkCard>
+  <LinkCard title="Express example" href="/examples/express/">A complete server you can copy.</LinkCard>
+</Cards>

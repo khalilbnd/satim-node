@@ -1,0 +1,88 @@
+---
+title: Enums
+description: SatimCurrency, SatimLanguage and OrderStatus - the values the SDK sends to SATIM and the order states it returns.
+---
+
+The SDK exports three runtime enums. (The error-code enum,
+[`SDKErrorCode`](/api/errors/#sdkerrorcode), is documented with the errors.)
+
+```ts
+import { SatimCurrency, SatimLanguage, OrderStatus } from 'satim-node-sdk';
+```
+
+## SatimCurrency
+
+ISO 4217 numeric currency codes accepted by `registerOrder()`.
+
+| Member | Value   | Meaning         |
+| ------ | ------- | --------------- |
+| `DZD`  | `'012'` | Algerian dinar. The default for every order. |
+
+Amounts are always expressed in centimes, the minor unit of the dinar. See
+[Amounts and currency](/concepts/amounts-and-currency/).
+
+## SatimLanguage
+
+Language of the SATIM payment page and of text in SATIM responses. Every method accepts it as
+`language` and defaults to `FR`.
+
+| Member | Value  | Language |
+| ------ | ------ | -------- |
+| `AR`   | `'AR'` | Arabic   |
+| `FR`   | `'FR'` | French (default) |
+| `EN`   | `'EN'` | English  |
+
+```ts
+import { SatimLanguage } from 'satim-node-sdk';
+
+const { formUrl } = await satim.registerOrder({
+  orderNumber: 'INV-77',
+  amount: 150000,
+  returnUrl: 'https://shop.example.dz/payment/return',
+  language: SatimLanguage.AR,
+});
+```
+
+`SatimLanguage` controls SATIM's own pages and messages. For messages *your* application shows, use
+[`getLocalizedMessage()`](/api/utilities/#getlocalizedmessage), which takes a lowercase language string
+such as `'ar'`.
+
+## OrderStatus
+
+Numeric order states returned in [`OrderStatusResponse.orderStatus`](/api/types/#orderstatusresponse).
+
+| Member           | Value | Meaning                                              | `isPaymentSuccessful()` |
+| ---------------- | ----- | ---------------------------------------------------- | ----------------------- |
+| `REGISTERED`     | `0`   | Order registered, not paid yet                       | `false` |
+| `PRE_AUTHORIZED` | `1`   | Amount held on the card (two-phase), not captured    | `true`  |
+| `AUTHORIZED`     | `2`   | Payment authorized and complete                      | `true`  |
+| `CANCELLED`      | `3`   | Authorization cancelled                              | `false` |
+| `REVERSED`       | `4`   | Transaction reversed                                 | `false` |
+| `INITIATED`      | `5`   | Transaction started but not confirmed by the bank    | `false` |
+| `DECLINED`       | `6`   | Transaction declined                                 | `false` |
+
+When SATIM's response has no `orderStatus`, the SDK reports `REGISTERED`.
+
+```ts
+import { OrderStatus } from 'satim-node-sdk';
+
+const status = await satim.getOrderStatus({ orderId });
+
+switch (status.orderStatus) {
+  case OrderStatus.AUTHORIZED:
+    // captured: fulfil the order
+    break;
+  case OrderStatus.PRE_AUTHORIZED:
+    // funds held: capture with confirmOrder() or release with reverseOrder()
+    break;
+  case OrderStatus.REGISTERED:
+  case OrderStatus.INITIATED:
+    // not finished yet: check again later
+    break;
+  default:
+    // CANCELLED, REVERSED or DECLINED: do not fulfil
+    break;
+}
+```
+
+See [Payment lifecycle](/concepts/payment-lifecycle/) for how orders move between these states.

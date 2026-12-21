@@ -1,0 +1,85 @@
+---
+title: Architecture
+description: How a payment flows between the customer, your server, the SDK and SATIM, and what happens inside the SDK on every call.
+---
+
+## The parties
+
+A SATIM card payment involves three parties. The SDK lives entirely inside your server.
+
+<Sequence
+  caption="Hosted-page payment flow. Card data only ever travels between the customer and SATIM."
+  actors={['Customer', 'Your server (SDK)', 'SATIM']}
+  messages={[
+    { from: 0, to: 1, label: 'Checkout' },
+    { from: 1, to: 2, label: 'registerOrder() → register.do' },
+    { from: 2, to: 1, label: 'orderId, formUrl', reply: true },
+    { from: 1, to: 0, label: 'Redirect to formUrl', reply: true },
+    { from: 0, to: 2, label: 'Enter card details on SATIM page' },
+    { from: 2, to: 0, label: 'Redirect to returnUrl / failUrl', reply: true },
+    { from: 0, to: 1, label: 'GET returnUrl?orderId=…' },
+    { from: 1, to: 2, label: 'getOrderStatus() → getOrderStatusExtended.do' },
+    { from: 2, to: 1, label: 'orderStatus, actionCode, amount', reply: true },
+  ]}
+/>
+
+Because the card form is hosted by SATIM, your server never sees a card number. That keeps
+card-data handling out of your application.
+
+## Inside the SDK
+
+Every public method follows the same pipeline:
+
+<Flow
+  caption="The pipeline every Satim method runs."
+  steps={[
+    { title: 'Validate', detail: 'orderNumber, orderId, amount, URLs, additionalParams' },
+    { title: 'Build payload', detail: 'Defaults for language, currency, failUrl' },
+    { title: 'POST', detail: 'Form-encoded, credentials added, timeout + abort', accent: true },
+    { title: 'Retry?', detail: 'Only transient errors, only if configured' },
+    { title: 'Normalize', detail: 'Typed response or structured error' },
+  ]}
+/>
+
+1. **Validation.** Inputs are checked before any network call. A bad argument throws
+   `SatimValidationError` and nothing is sent.
+2. **Payload.** The SDK fills in defaults (`language: 'FR'`, `currency: '012'`, `failUrl` =
+   `returnUrl`) and serializes `additionalParams` as `jsonParams` after sanitizing it.
+3. **HTTP.** A single `fetch` `POST` with an `application/x-www-form-urlencoded` body. Your
+   `userName`, `password` and `terminalId` are added here and are never passed to the logger. Each call
+   gets a timeout and a `requestId`.
+4. **Retries.** Off by default. When enabled, only timeouts, network failures, HTTP 429 and HTTP 5xx
+   are retried, with exponential backoff.
+5. **Normalization.** SATIM returns numbers as strings or numbers; the SDK parses them into typed
+   responses. HTTP and transport failures become `SatimNetworkError`; SATIM business errors become
+   `SatimApiError` or `success: false`.
+
+## Source layout
+
+For contributors, the published code is organized like this:
+
+<FileTree
+  tree={`
+src/
+  index.ts  # public API barrel
+  client/satim.ts  # the Satim class
+  http/client.ts  # fetch, timeouts, retries, error mapping
+  services/  # payload builders and response parsers
+  models/  # OrderStatus enum
+  types/  # public interfaces and enums
+  errors/  # SDKError and subclasses
+  exceptions/  # 1.1-era re-exports of the error classes
+  security/  # sanitizers, base URL checks, idempotency
+  utils/  # amount helpers, validation, localization
+  constants/  # endpoints, base URLs, action-code messages
+`}
+/>
+
+## Design choices
+
+- **Zero runtime dependencies.** Since 1.2.0 the SDK uses the platform `fetch` instead of Axios.
+- **Silent by default.** It never writes to `console`. Observability goes through an optional
+  [logger](/configuration/logging/) that receives metadata only.
+- **Safe by default.** HTTPS is enforced for the API base URL; TLS verification cannot be turned off.
+- **No hidden state.** The only state held by a client is the in-flight
+  [idempotency](/advanced/idempotency/) map. Orders are never cached.

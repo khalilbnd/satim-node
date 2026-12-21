@@ -1,0 +1,233 @@
+---
+import Icon from './Icon.astro';
+import Logo from './Logo.astro';
+import { SITE } from '../lib/site';
+
+interface Props {
+  currentId?: string;
+  showMenuButton?: boolean;
+}
+const { currentId = '', showMenuButton = true } = Astro.props;
+
+const LINKS = [
+  { label: 'Docs', href: '/getting-started/introduction/', match: ['getting-started', 'concepts', 'configuration', 'advanced', 'troubleshooting', 'migration', 'resources'] },
+  { label: 'Guides', href: '/guides/accept-a-payment/', match: ['guides'] },
+  { label: 'API', href: '/api/overview/', match: ['api'] },
+  { label: 'Examples', href: '/examples/express/', match: ['examples'] },
+];
+const section = currentId.split('/')[0] ?? '';
+---
+
+<header class="site-header">
+  <div class="header-inner">
+    {
+      showMenuButton && (
+        <button
+          class="icon-btn menu-btn"
+          type="button"
+          aria-label="Open navigation"
+          aria-controls="sidebar"
+          aria-expanded="false"
+          data-menu-toggle
+        >
+          <Icon name="menu" size={20} />
+        </button>
+      )
+    }
+
+    <a href="/" class="brand" aria-label="satim-node-sdk home">
+      <Logo />
+    </a>
+    <a
+      class="version"
+      href={SITE.changelog}
+      title="SDK version documented on this site: open the changelog"
+      rel="noopener">v{SITE.version}</a
+    >
+
+    <nav class="top-nav" aria-label="Main">
+      {
+        LINKS.map((l) => (
+          <a href={l.href} aria-current={l.match.includes(section) ? 'true' : undefined}>
+            {l.label}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="header-actions">
+      <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog">
+        <Icon name="search" size={16} />
+        <span class="search-trigger-text">Search docs</span>
+        <kbd class="search-kbd" data-kbd-hint>Ctrl K</kbd>
+      </button>
+      <a class="icon-btn" href={SITE.repo} rel="noopener" aria-label="GitHub repository">
+        <Icon name="github" size={19} />
+      </a>
+      <a class="icon-btn hide-sm" href={SITE.npm} rel="noopener" aria-label="npm package">
+        <Icon name="npm" size={20} />
+      </a>
+      <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark theme">
+        <Icon name="moon" size={18} class="icon-moon" />
+        <Icon name="sun" size={18} class="icon-sun" />
+      </button>
+    </div>
+  </div>
+</header>
+
+<script>
+  // Theme switch. The initial theme is applied by an inline script in <head> to avoid a flash.
+  const btn = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+  const sync = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    btn?.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  };
+  sync();
+  btn?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      /* storage unavailable */
+    }
+    sync();
+  });
+
+  // Show the right shortcut hint for the platform.
+  if (/Mac|iPhone|iPad/.test(navigator.userAgent)) {
+    document.querySelectorAll('[data-kbd-hint]').forEach((el) => (el.textContent = '⌘ K'));
+  }
+</script>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: var(--header-h);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 20px 0 24px;
+  }
+  .brand {
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  .version {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font: 500 0.75rem var(--font-mono);
+    color: var(--text-2);
+    text-decoration: none;
+  }
+  .version:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .top-nav {
+    display: flex;
+    gap: 4px;
+    margin-left: 18px;
+  }
+  .top-nav a {
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--text-2);
+    font-size: 0.92rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .top-nav a:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+  }
+  .top-nav a[aria-current='true'] {
+    color: var(--text);
+    box-shadow: inset 0 -2px 0 var(--accent);
+    border-radius: 0;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .search-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: 220px;
+    height: 36px;
+    margin-right: 6px;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elev);
+    color: var(--text-3);
+    font: 400 0.9rem var(--font-sans);
+    cursor: pointer;
+  }
+  .search-trigger:hover {
+    border-color: var(--border-strong);
+    color: var(--text-2);
+  }
+  .search-trigger-text {
+    flex: 1;
+    text-align: left;
+  }
+  :global(:root:not([data-theme='dark']) .icon-sun),
+  :global(:root[data-theme='dark'] .icon-moon) {
+    display: none;
+  }
+  .menu-btn {
+    display: none;
+  }
+
+  @media (max-width: 1080px) {
+    .top-nav {
+      display: none;
+    }
+  }
+  @media (max-width: 920px) {
+    .menu-btn {
+      display: inline-grid;
+      margin-left: -8px;
+    }
+    .header-inner {
+      padding: 0 12px 0 16px;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 640px) {
+    .search-trigger {
+      width: 36px;
+      padding: 0;
+      justify-content: center;
+      border-color: transparent;
+      background: transparent;
+      margin-right: 0;
+    }
+    .search-trigger-text,
+    .search-kbd,
+    .hide-sm {
+      display: none;
+    }
+  }
+  @media (max-width: 380px) {
+    .version {
+      display: none;
+    }
+  }
+</style>

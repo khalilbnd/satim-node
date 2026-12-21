@@ -1,0 +1,84 @@
+---
+title: Refunds and reversals
+description: Give money back with refundOrder() or cancel an uncaptured order with reverseOrder(), and avoid refunding twice.
+---
+
+## Which one?
+
+| Situation | Order state | Call |
+| --------- | ----------- | ---- |
+| Cancel an order that is only held | `PRE_AUTHORIZED` | `reverseOrder()` |
+| Give back money that was captured | `AUTHORIZED` | `refundOrder()` |
+
+Check the current state with `getOrderStatus()` first if you are not sure.
+
+## Refund
+
+```ts
+import { DZDToCentimes } from 'satim-node-sdk';
+
+const result = await satim.refundOrder({
+  orderId,
+  amount: DZDToCentimes(1000), // 1,000.00 DZD
+});
+
+if (result.success) {
+  // record the refund
+} else {
+  console.error('refund refused', result.errorCode, result.errorMessage);
+}
+```
+
+- `amount` is in centimes and can be less than the captured amount for a partial refund. Whether
+  multiple partial refunds are allowed, and up to what total, is decided by SATIM.
+- Like `confirmOrder()`, `refundOrder()` returns `success: false` instead of throwing when SATIM
+  refuses.
+
+## Reverse
+
+```ts
+const { success, errorCode, errorMessage } = await satim.reverseOrder({ orderId });
+```
+
+`reverseOrder()` takes no amount: it cancels the whole order.
+
+## Never refund twice
+
+The SDK's [idempotency protection](/advanced/idempotency/) only covers `registerOrder()`. A double
+click on a "Refund" button, or a retry after a timeout, can send two refunds. Protect refunds in your
+own database:
+
+```ts
+import { randomUUID } from 'node:crypto';
+
+declare const db: {
+  insertRefundIfAbsent(row: { id: string; orderId: string; amount: number }): Promise<boolean>;
+  markRefund(id: string, state: 'done' | 'refused' | 'unknown'): Promise<void>;
+};
+
+async function refundOnce(requestKey: string, orderId: string, amount: number) {
+  // requestKey comes from the caller (e.g. an Idempotency-Key header), so retries reuse it
+  const inserted = await db.insertRefundIfAbsent({ id: requestKey, orderId, amount });
+  if (!inserted) return 'duplicate';
+
+  try {
+    const result = await satim.refundOrder({ orderId, amount });
+    await db.markRefund(requestKey, result.success ? 'done' : 'refused');
+    return result.success ? 'done' : 'refused';
+  } catch (err) {
+    await db.markRefund(requestKey, 'unknown'); // check manually or with getOrderStatus()
+    throw err;
+  }
+}
+
+await refundOnce(randomUUID(), orderId, 100000);
+```
+
+A unique constraint on the refund id in your database is what makes `insertRefundIfAbsent` safe under
+concurrency.
+
+## Checking the result later
+
+`getOrderStatus()` reports the order's state (for example `REVERSED` after a reversal). For refund
+details beyond that, inspect `status.raw`, which holds the full SATIM response. The SDK does not map
+refund-specific fields.

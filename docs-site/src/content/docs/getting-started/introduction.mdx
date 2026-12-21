@@ -1,0 +1,87 @@
+---
+title: Introduction
+description: What satim-node-sdk is, what it does for you, and how the documentation is organized.
+---
+
+**satim-node-sdk** is a TypeScript client for the REST API of [SATIM](https://www.satim.dz/), the
+interbank payment operator in Algeria. It lets a Node.js server accept online payments with CIB and
+Edahabia cards: register an order, send the customer to SATIM's hosted payment page, then verify,
+capture, refund or reverse the transaction.
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: process.env.SATIM_USERNAME!,
+  password: process.env.SATIM_PASSWORD!,
+  terminalId: process.env.SATIM_TERMINAL_ID!,
+  sandbox: true,
+});
+```
+
+<Callout type="warning" title="Unofficial project">
+  This SDK is open source and is not affiliated with or endorsed by SATIM. To process payments you
+  need your own merchant agreement and credentials from SATIM and your acquiring bank.
+</Callout>
+
+## What it does
+
+The SDK wraps the five SATIM REST operations behind one class, [`Satim`](/api/satim/):
+
+| Method                                               | SATIM endpoint                | Use it to                                        |
+| ---------------------------------------------------- | ----------------------------- | ------------------------------------------------ |
+| [`registerOrder()`](/api/satim/#registerorder)       | `register.do`                 | Create an order and get the payment page URL     |
+| [`getOrderStatus()`](/api/satim/#getorderstatus)     | `getOrderStatusExtended.do`   | Check whether the customer actually paid         |
+| [`confirmOrder()`](/api/satim/#confirmorder)         | `confirmOrder.do`             | Capture a pre-authorized amount                  |
+| [`refundOrder()`](/api/satim/#refundorder)           | `refund.do`                   | Refund all or part of a captured payment         |
+| [`reverseOrder()`](/api/satim/#reverseorder)         | `reverse.do`                  | Cancel (void) an order before it is captured     |
+
+Around those calls it adds the parts you would otherwise write yourself:
+
+- **Validation** of order numbers, amounts and URLs before anything is sent.
+- **Typed responses**: SATIM's string-or-number fields are normalized into a typed
+  [`OrderStatusResponse`](/api/types/#orderstatusresponse).
+- **Structured errors**: every failure is an [`SDKError`](/api/errors/#sdkerror) with a machine-readable
+  [`code`](/api/errors/#sdkerrorcode).
+- **Timeouts** per client, per operation and per request, plus optional, opt-in retries.
+- **Safety defaults**: HTTPS only, credentials never handed to your logger, and protection against
+  prototype pollution in custom parameters.
+- **Duplicate-submit protection** for concurrent `registerOrder` calls.
+- **Localized messages** in Arabic, French and English for common SATIM action codes.
+
+## What it does not do
+
+Knowing the boundaries saves debugging time:
+
+- It does not render a payment form. Customers always enter card details on SATIM's hosted page.
+- It does not receive webhooks. SATIM's REST flow redirects the customer back to your `returnUrl` or
+  `failUrl`; you then call `getOrderStatus()` from your server.
+- It does not store orders. Keeping the mapping between your order and SATIM's `orderId` is your
+  application's job.
+- It does not run in the browser. Your merchant password must stay on the server.
+
+## How the docs are organized
+
+<Cards>
+  <LinkCard title="Getting started" href="/getting-started/installation/">
+    Install the package and make your first sandbox payment.
+  </LinkCard>
+  <LinkCard title="Core concepts" href="/concepts/architecture/">
+    How the SDK is put together, the payment lifecycle, and amounts in centimes.
+  </LinkCard>
+  <LinkCard title="Guides" href="/guides/accept-a-payment/">
+    Task-focused walkthroughs: accepting, verifying, capturing and refunding payments.
+  </LinkCard>
+  <LinkCard title="API reference" href="/api/overview/">
+    Every exported class, method, type, enum, error and helper.
+  </LinkCard>
+</Cards>
+
+## Requirements at a glance
+
+- **Node.js 18 or later** (the SDK uses the built-in `fetch` and `AbortController`).
+- **SATIM merchant credentials**: a username, a password and a terminal ID. SATIM issues separate
+  credentials for its test environment.
+- **TypeScript is optional.** The package ships compiled JavaScript with type declarations.
+
+Next: [install the package](/getting-started/installation/).
