@@ -62,8 +62,29 @@ const broken = [];
 const external = new Map(); // url -> first page that uses it
 let internalCount = 0;
 
+/**
+ * The page's markup outside <script> elements (inline scripts build URLs from
+ * template strings that are not real links). Index-based, so any closing-tag
+ * form such as `</script >` is handled.
+ */
+function outsideScripts(html) {
+  const lower = html.toLowerCase();
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const start = lower.indexOf('<script', i);
+    if (start === -1) return out + html.slice(i);
+    out += html.slice(i, start);
+    const end = lower.indexOf('</script', start);
+    if (end === -1) return out;
+    const close = lower.indexOf('>', end);
+    if (close === -1) return out;
+    i = close + 1;
+  }
+}
+
 for (const [from, html] of pages) {
-  const markup = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+  const markup = outsideScripts(html);
   for (const m of markup.matchAll(/<(?:a|link)\b[^>]*?\shref="([^"]+)"/g)) {
     let href = m[1].replace(/&amp;/g, '&');
     if (/^(mailto:|tel:|javascript:|data:)/.test(href)) continue;
@@ -108,7 +129,7 @@ if (EXTERNAL) {
     const npmPkg = /^https:\/\/www\.npmjs\.com\/package\/((?:@[^/]+\/)?[^/?#]+)\/?$/.exec(
       pageUrl
     )?.[1];
-    const url = npmPkg ? `https://registry.npmjs.org/${npmPkg.replace('/', '%2F')}` : pageUrl;
+    const url = npmPkg ? `https://registry.npmjs.org/${npmPkg.replaceAll('/', '%2F')}` : pageUrl;
     for (const method of ['HEAD', 'GET']) {
       try {
         const res = await fetch(url, {
