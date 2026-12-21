@@ -1,0 +1,83 @@
+---
+title: Policies
+description: Project policies for satim-node-sdk - security reporting, supported versions, license and warranty, affiliation, support and contributions.
+---
+
+## Security policy
+
+The full policy is in
+[SECURITY.md](https://github.com/khalilbnd/satim-node/blob/main/SECURITY.md). In summary:
+
+| Version | Supported |
+| ------- | --------- |
+| 1.x | Yes |
+| < 1.0 | No |
+
+- **Do not open a public issue** for a vulnerability. Report it through the
+  [private security advisory form](https://github.com/khalilbnd/satim-node/security/advisories/new),
+  with the affected versions, impact, reproduction steps and a suggested fix if you have one.
+- The maintainers aim to acknowledge reports within **72 hours** and to share a remediation timeline
+  after triage.
+- Never include real card numbers (PAN), CVV, merchant passwords or production tokens in a report.
+  Use sandbox data.
+- Do not discuss unfixed vulnerabilities publicly.
+
+## Supply chain
+
+Releases are built and published from GitHub Actions with npm Trusted Publishing, and every release
+carries an npm provenance attestation that links the package to the commit and workflow that built it.
+The package has no runtime dependencies. Verify a download with:
+
+```bash
+npm audit signatures
+```
+
+Details: [SUPPLY_CHAIN.md](https://github.com/khalilbnd/satim-node/blob/main/docs/SUPPLY_CHAIN.md).
+
+## License and warranty
+
+satim-node-sdk is released under the
+[MIT License](https://github.com/khalilbnd/satim-node/blob/main/LICENSE). You may use, copy, modify
+and distribute it, including in commercial software, provided the copyright and license notice are
+kept.
+
+As the license states, the software is provided **"as is", without warranty of any kind**. The
+authors are not liable for any claim, damages or other liability arising from its use. You are
+responsible for testing your integration and for the payments your application processes.
+
+## Affiliation and trademarks
+
+This is an independent open-source project. It is **not affiliated with, endorsed by or sponsored
+by SATIM**, any bank, or any card scheme. SATIM, CIB, Edahabia and other names are used only to
+describe what the software works with, and belong to their respective owners.
+
+Using the SDK does not give you access to SATIM. Merchant accounts, credentials, test cards and
+gateway terms come from SATIM and your acquiring bank, and their terms apply to your payments.
+
+## Your responsibilities as an integrator
+
+- Keep your SATIM credentials secret and server-side.
+- Use the sandbox and test credentials for development and automated tests.
+- Verify every payment server-side before fulfilling an order.
+- Comply with the agreements you have with SATIM and your bank, and with the laws that apply to your
+  business, including data protection.
+
+The [Security](/advanced/security/) page and the
+[production checklist](/advanced/production-checklist/) cover the technical side.
+
+## Support
+
+There is no paid support or service-level agreement. Questions, bugs and feature requests go to the
+[GitHub issue tracker](https://github.com/khalilbnd/satim-node/issues). Questions about your merchant
+account or gateway behavior belong with SATIM or your bank.
+
+## Contributions
+
+Contributions are welcome. The
+[contributing guide](https://github.com/khalilbnd/satim-node/blob/main/CONTRIBUTING.md) explains the
+setup, tests and pull-request process. Commit messages follow Conventional Commits, enforced by
+commitlint.
+
+## Privacy
+
+See the [privacy notice](/resources/privacy/) for what this website and the SDK do with data.

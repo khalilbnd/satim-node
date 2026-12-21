@@ -1,0 +1,89 @@
+---
+title: Privacy
+description: What this documentation website and the satim-node-sdk package do with your data - no cookies, no analytics, no telemetry.
+---
+
+_Last updated: 21 December 2026._
+
+This notice covers two things: this **documentation website** and the **satim-node-sdk package**.
+Both are part of an open-source project maintained on
+[GitHub](https://github.com/khalilbnd/satim-node).
+
+## The short version
+
+- The website sets **no cookies** and runs **no analytics, advertising or tracking**.
+- It has no accounts and no forms. Search runs entirely in your browser.
+- It remembers three display preferences in your browser's storage; they never leave your device.
+- The website is hosted by Vercel, which processes standard request data to serve it.
+- The SDK collects **no telemetry**. It sends data only to the SATIM API URL you configure.
+
+## This website
+
+### What is not collected
+
+The site is a set of static pages. It has no login, no newsletter, no comment system and no contact
+form. It does not load analytics, advertising, social-media widgets, tracking pixels or third-party
+scripts. Fonts and icons are served from this site, not from a font or icon CDN.
+
+### Search
+
+When you open search, your browser downloads the site's search index (`/search-index.json`) and
+matches your query locally. What you type into search is never sent anywhere.
+
+### Storage in your browser
+
+The site uses your browser's storage only to remember display preferences. It does not use cookies.
+
+| Key | Storage | Purpose | Lifetime |
+| --- | ------- | ------- | -------- |
+| `theme` | `localStorage` | Your light or dark theme choice | Until you clear site data |
+| `tabs:<group>` | `localStorage` | The tab you picked in code examples (for example npm or pnpm), so other pages show the same one | Until you clear site data |
+| `sidebar:collapsed` | `sessionStorage` | Which navigation sections you collapsed | Until you close the tab |
+
+These values contain no personal information and are never sent to a server. You can delete them
+at any time by clearing this site's data in your browser settings.
+
+### Hosting
+
+The site is hosted on [Vercel](https://vercel.com/). As with any website, when your browser requests a
+page, the hosting provider receives technical data such as your IP address, browser user agent, the
+requested URL and the time of the request, in order to deliver the page and protect the service
+against abuse. That processing is governed by
+[Vercel's privacy policy](https://vercel.com/legal/privacy-policy). No analytics product from Vercel
+or anyone else has been added to this site.
+
+### Links to other sites
+
+Pages link to GitHub, npm, SATIM and other sites, which have their own privacy policies. The site sends
+a `strict-origin-when-cross-origin` referrer policy, so when you follow a link, the other site
+learns only that you came from this site's domain, not which page.
+
+## The satim-node-sdk package
+
+The SDK is a library that runs inside **your** application. The project's maintainers do not receive
+any data from it.
+
+- **No telemetry.** It does not report usage, errors or metrics anywhere.
+- **One destination.** It makes HTTPS requests only to the SATIM API base URL you configure (sandbox,
+  production or your own `baseUrl`), and only when your code calls one of its methods.
+- **Nothing written locally.** It does not write files, and it never writes to the console.
+- **Credentials stay in the request.** Your SATIM username, password and terminal ID are sent only to
+  SATIM, inside the request body. They are never passed to your logger or attached to errors.
+- **Metadata-only logging.** If you configure a logger, it receives request metadata (endpoint, HTTP
+  status, duration, request id), never payloads or card data. See [Logging](/configuration/logging/).
+
+Card details are entered by your customers on SATIM's hosted payment page and are never handled by
+the SDK. Responses from SATIM can include masked card numbers and cardholder names; your
+application decides whether to store them. For your own customers, **you** are responsible for the
+payment data your application processes and for your own privacy notice. See
+[Security](/advanced/security/) for handling recommendations.
+
+## Questions and changes
+
+For questions about this notice, open an issue on the
+[issue tracker](https://github.com/khalilbnd/satim-node/issues). To report a security or privacy
+problem that should not be public, use the
+[private advisory form](https://github.com/khalilbnd/satim-node/security/advisories/new).
+
+Changes to this notice are published on this page, and every revision is visible in the
+[repository history](https://github.com/khalilbnd/satim-node/commits/main/docs-site/src/content/docs/resources/privacy.mdx).
