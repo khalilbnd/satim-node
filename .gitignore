@@ -3,6 +3,7 @@ node_modules/
 dist/
 coverage/
 docs-site/dist/
+docs/api/
 docs-site/node_modules/
 
 # Logs / OS
