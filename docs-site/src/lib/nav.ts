@@ -73,7 +73,7 @@ export const NAV: NavGroup[] = [
   },
   {
     label: 'Resources',
-    items: ['resources/links'],
+    items: ['resources/links', 'resources/policies', 'resources/privacy'],
   },
 ];
 
