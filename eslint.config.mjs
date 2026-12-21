@@ -9,6 +9,7 @@ export default tseslint.config(
       'coverage/**',
       'node_modules/**',
       'docs-site/**',
+      'docs/api/**',
       'examples/**',
       'sbom.cdx.json',
     ],
