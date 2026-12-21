@@ -1,0 +1,159 @@
+---
+title: Express
+description: A complete Express server - checkout, return handling with server-side verification, an admin refund route and safe error responses.
+---
+
+A complete, copyable Express integration. It keeps orders in memory to stay short; replace the
+`orders` map with your database.
+
+```bash
+npm install express satim-node-sdk
+npm install -D @types/express
+```
+
+```ts title="server.ts"
+import express, { type Request, type Response, type NextFunction } from 'express';
+import { randomUUID } from 'node:crypto';
+import {
+  Satim,
+  SatimLanguage,
+  SatimApiError,
+  SatimNetworkError,
+  SatimValidationError,
+  SDKError,
+  SDKErrorCode,
+  OrderStatus,
+  DZDToCentimes,
+  getLocalizedMessage,
+} from 'satim-node-sdk';
+
+const APP_URL = process.env.APP_URL ?? 'http://localhost:3000';
+
+const satim = new Satim({
+  username: process.env.SATIM_USERNAME ?? '',
+  password: process.env.SATIM_PASSWORD ?? '',
+  terminalId: process.env.SATIM_TERMINAL_ID ?? '',
+  sandbox: process.env.SATIM_ENV !== 'production',
+  timeout: 20_000,
+  logger: {
+    warn: (msg, meta) => console.warn('[satim]', msg, meta),
+    error: (msg, meta) => console.error('[satim]', msg, meta),
+  },
+});
+
+interface Order {
+  id: string;
+  amountCentimes: number;
+  status: 'pending' | 'paid' | 'failed';
+  satimOrderId?: string;
+}
+const orders = new Map<string, Order>(); // replace with your database
+
+const app = express();
+app.use(express.json());
+
+// 1. Start a payment
+app.post('/checkout', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const amountDZD = Number(req.body?.amountDZD);
+    const order: Order = { id: `ORD-${randomUUID()}`, amountCentimes: DZDToCentimes(amountDZD), status: 'pending' };
+    orders.set(order.id, order); // persist before calling SATIM
+
+    const { orderId, formUrl } = await satim.registerOrder({
+      orderNumber: order.id,
+      amount: order.amountCentimes,
+      returnUrl: `${APP_URL}/payment/return`,
+      failUrl: `${APP_URL}/payment/return`,
+      description: `Order ${order.id}`,
+      language: SatimLanguage.FR,
+    });
+
+    order.satimOrderId = orderId;
+    res.json({ orderNumber: order.id, formUrl }); // the front end navigates to formUrl
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 2. SATIM sends the customer back here with ?orderId=...
+app.get('/payment/return', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const satimOrderId = typeof req.query.orderId === 'string' ? req.query.orderId : '';
+    const order = [...orders.values()].find((o) => o.satimOrderId === satimOrderId);
+    if (!order) {
+      res.status(404).json({ error: 'Unknown order' });
+      return;
+    }
+    if (order.status === 'paid') {
+      res.json({ status: 'paid', orderNumber: order.id }); // idempotent
+      return;
+    }
+
+    let status = await satim.getOrderStatus({ orderId: satimOrderId });
+    if (status.orderStatus === OrderStatus.REGISTERED) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000)); // redirect race
+      status = await satim.getOrderStatus({ orderId: satimOrderId });
+    }
+
+    if (satim.isPaymentSuccessful(status) && status.amount === order.amountCentimes) {
+      order.status = 'paid';
+      res.json({ status: 'paid', orderNumber: order.id });
+      return;
+    }
+    if (status.orderStatus === OrderStatus.REGISTERED || status.orderStatus === OrderStatus.INITIATED) {
+      res.json({ status: 'pending', orderNumber: order.id });
+      return;
+    }
+
+    order.status = 'failed';
+    const lang = typeof req.query.lang === 'string' ? req.query.lang : 'fr';
+    res.json({ status: 'failed', message: getLocalizedMessage(status.actionCode, lang) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 3. Refund (protect this route with your admin authentication)
+app.post('/admin/orders/:id/refund', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const order = orders.get(String(req.params.id));
+    if (!order?.satimOrderId || order.status !== 'paid') {
+      res.status(409).json({ error: 'Order is not refundable' });
+      return;
+    }
+    const result = await satim.refundOrder({ orderId: order.satimOrderId, amount: order.amountCentimes });
+    res.status(result.success ? 200 : 422).json({ success: result.success, errorCode: result.errorCode });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Errors: log details, return generic messages (never err.raw)
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof SDKError) console.error('[satim] failure', err.toJSON());
+  else console.error(err);
+
+  if (err instanceof SatimValidationError) {
+    res.status(400).json({ error: `Invalid ${err.field ?? 'input'}` });
+  } else if (err instanceof SatimApiError) {
+    res.status(err.code === SDKErrorCode.UNAUTHORIZED ? 503 : 422).json({ error: 'Payment could not be processed' });
+  } else if (err instanceof SatimNetworkError) {
+    res.status(err.code === SDKErrorCode.TIMEOUT ? 504 : 502).json({ error: 'Payment gateway unavailable' });
+  } else {
+    res.status(500).json({ error: 'Internal error' });
+  }
+});
+
+app.listen(3000, () => console.log('Listening on http://localhost:3000'));
+```
+
+## Notes
+
+- `DZDToCentimes(NaN)` returns `NaN`, which `registerOrder()` rejects with a `SatimValidationError`, so
+  a bad `amountDZD` becomes a 400 through the error handler. In a real shop, compute the amount from
+  your cart on the server; never accept a price from the browser.
+- The return handler looks the order up by SATIM's `orderId` in your own store, checks the amount, and
+  is safe to call twice.
+- The repository also contains an
+  [older Express example](https://github.com/khalilbnd/satim-node/blob/main/examples/express-integration.ts).
+  Prefer this version: it imports from the package and does not expose `raw` responses to clients.

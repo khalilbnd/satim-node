@@ -1,0 +1,93 @@
+---
+title: Upgrading from 1.1 to 1.2
+description: Breaking changes between 1.1.x and 1.2.x and how to update your code, step by step.
+---
+
+Version 1.2 keeps the same `Satim` methods and error classes, so most applications upgrade without
+code changes. Check each item below.
+
+```bash
+npm install satim-node-sdk@^1.2.1
+```
+
+## Breaking changes
+
+### Node.js 18 or newer
+
+1.2 uses the built-in `fetch`. On Node.js 16 or older it fails with `fetch is not defined`. Upgrade
+Node.js.
+
+### Axios, qs and dotenv are no longer installed
+
+The SDK has no runtime dependencies any more. If **your** code imported `dotenv` (or `axios`, `qs`)
+and relied on the SDK to install it, add it to your own `package.json`:
+
+```bash
+npm install dotenv
+```
+
+### `debug: true` no longer prints anything
+
+Before, it printed requests to the console. Now it is ignored. Use a logger, which receives metadata
+only:
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  sandbox: true,
+  logger: { info: (msg, meta) => console.info(msg, meta) },
+});
+```
+
+### `verifySsl: false` no longer disables TLS verification
+
+It is ignored and logs a warning. If you used it because of a certificate problem, fix the CA trust of
+your environment (for example with `NODE_EXTRA_CA_CERTS`). If you used it for a local HTTP mock, switch
+to `allowInsecureHttp: true`.
+
+### `http://` base URLs are rejected
+
+A `baseUrl` starting with `http://` now throws `SatimConfigError` (`SSL_REQUIRED`) unless you set
+`allowInsecureHttp: true`. Only do that for local mock servers.
+
+### Deep imports no longer resolve
+
+1.1.x had no `exports` map, so paths such as `satim-node-sdk/dist/...` could be imported. 1.2 declares
+`exports` with only the root entry, so Node.js rejects deep imports with `ERR_PACKAGE_PATH_NOT_EXPORTED`.
+Import everything from the package root:
+
+```ts
+// before (1.1)
+// import { SatimApiError } from 'satim-node-sdk/dist/exceptions';
+
+// after (1.2)
+import { SatimApiError } from 'satim-node-sdk';
+```
+
+## Non-breaking changes worth adopting
+
+| New in 1.2 | Why use it |
+| ---------- | ---------- |
+| `SDKError` with `code`, `status`, `operation`, `requestId` | Branch on `err.code` instead of class or message |
+| `logger` | Visibility without leaking data |
+| `timeouts` and per-call `{ timeout, signal }` | Fit timeouts to each operation; cancel calls |
+| `retries` | Automatic retry of transient failures (off by default) |
+| `idempotencyKey` | Protection against double-submit on `registerOrder()` |
+
+Existing `SatimApiError`, `SatimNetworkError`, `SatimConfigError` and `SatimValidationError` still
+exist and now extend `SDKError`. On `SatimApiError`, the 1.1 fields `errorCode` and `errorMessage`
+remain but are deprecated; prefer `apiErrorCode` and `message`.
+
+## Checklist
+
+- [ ] Node.js 18 or newer in every environment, including CI.
+- [ ] `dotenv` (or other former transitive dependencies) added to your app if you use them.
+- [ ] `debug` and `verifySsl` removed from your configuration.
+- [ ] HTTP base URLs replaced, or `allowInsecureHttp: true` set for local mocks only.
+- [ ] Imports come from `'satim-node-sdk'` only.
+- [ ] Tests pass. If you mock `fetch` instead of Axios now, install the mock before creating the client
+      (see [Testing](/guides/testing/)).

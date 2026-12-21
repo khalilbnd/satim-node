@@ -1,0 +1,68 @@
+---
+title: Idempotency
+description: How the SDK de-duplicates concurrent registerOrder() calls, what it does not protect, and how to make the rest of your flow idempotent.
+---
+
+## What the SDK does
+
+`registerOrder()` runs through an in-memory guard. While a call is in flight, any other call **on the
+same `Satim` instance** with the same key does not send a second request; it receives the same promise,
+and therefore the same result or error.
+
+The key is the first of:
+
+1. `options.idempotencyKey` (second argument)
+2. `params.idempotencyKey`
+3. `params.orderNumber`
+
+```ts
+const params = {
+  orderNumber: 'ORD-3001',
+  amount: 90000,
+  returnUrl: 'https://shop.example.dz/payment/return',
+};
+
+// a double-click sends two requests to your server at the same time
+const [a, b] = await Promise.all([satim.registerOrder(params), satim.registerOrder(params)]);
+// one request reached SATIM; a and b are the same object
+```
+
+## What it does not do
+
+<Callout type="warning" title="It is not a cache">
+  The entry is removed as soon as the call settles, successfully or not. A later call with the same key
+  sends a new request. SATIM's own uniqueness check on `orderNumber` is the real protection against
+  registering an order twice.
+</Callout>
+
+- **Only `registerOrder()`.** `confirmOrder()`, `refundOrder()` and `reverseOrder()` are not guarded.
+- **Only one process.** Two server instances, or two `Satim` instances, do not share the map.
+- **Same key wins.** A concurrent call with the same key but different parameters gets the first call's
+  result. Use a key that identifies the exact request.
+- **Validation runs first.** Invalid input throws `SatimValidationError` before the guard is consulted.
+
+## Custom keys
+
+Pass your own key when the order number is not a good identity, for example when you reuse an order
+number across attempts on purpose and want each attempt de-duplicated separately:
+
+```ts
+await satim.registerOrder(
+  { orderNumber: 'ORD-3001-2', amount: 90000, returnUrl: 'https://shop.example.dz/payment/return' },
+  { idempotencyKey: 'checkout:session-7f3a:attempt-2' }
+);
+```
+
+## Making the whole flow idempotent
+
+Across processes and over time, idempotency has to live in your database:
+
+| Step | Technique |
+| ---- | --------- |
+| Register | Unique `orderNumber` per attempt; store `orderId` with your order |
+| Return page | Look the order up; if it is already `paid`, do nothing |
+| Capture / refund | Record the operation with a unique id **before** calling SATIM (see [Refunds](/guides/refunds-and-reversals/#never-refund-twice)) |
+| After a `TIMEOUT` | Call `getOrderStatus()` before deciding to retry |
+
+The ordering rule is simple: write your intent to the database first, call SATIM second, record the
+outcome third. If the process dies in between, a reconciliation job can finish the work.

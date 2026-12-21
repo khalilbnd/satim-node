@@ -1,0 +1,245 @@
+---
+title: Errors
+description: SDKError, SDKErrorCode and the SatimApiError, SatimNetworkError, SatimConfigError and SatimValidationError classes.
+---
+
+Every error the SDK throws is an instance of `SDKError`. Branch on its `code` (an
+[`SDKErrorCode`](#sdkerrorcode)) rather than parsing messages.
+
+```ts
+import {
+  SDKError,
+  SDKErrorCode,
+  SatimError,
+  SatimApiError,
+  SatimNetworkError,
+  SatimConfigError,
+  SatimValidationError,
+} from 'satim-node-sdk';
+```
+
+<Flow
+  vertical
+  caption="Class hierarchy: every SDK error extends SDKError through SatimError."
+  steps={[
+    { title: 'Error', detail: 'JavaScript built-in' },
+    { title: 'SDKError', detail: 'code, status, operation, requestId, cause, apiErrorCode, field, raw', accent: true },
+    { title: 'SatimError', detail: 'Backwards-compatible base for the four classes below' },
+    { title: 'SatimApiError · SatimNetworkError · SatimConfigError · SatimValidationError', detail: 'What you catch in practice' },
+  ]}
+/>
+
+`instanceof` works for every class (the constructors restore the prototype chain), so
+`err instanceof SatimNetworkError` and `err instanceof SDKError` are both reliable.
+
+| Class                   | Thrown when                                                | Typical `code` |
+| ----------------------- | ---------------------------------------------------------- | -------------- |
+| `SatimConfigError`      | The constructor rejects the configuration                  | `INVALID_CONFIGURATION`, `SSL_REQUIRED` |
+| `SatimValidationError`  | A method argument is invalid (before any request)          | `VALIDATION_ERROR` |
+| `SatimNetworkError`     | Timeout, transport failure, non-2xx HTTP, malformed JSON   | `TIMEOUT`, `NETWORK_ERROR`, `UNAUTHORIZED`, `RATE_LIMIT`, `INVALID_RESPONSE` |
+| `SatimApiError`         | SATIM answered with a non-zero `errorCode` (`registerOrder`, `getOrderStatus`) | `API_ERROR`, `UNAUTHORIZED` |
+
+## SDKError
+
+The base class. All fields are `readonly`; optional ones are present only when they apply.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'code', type: 'SDKErrorCode', required: true, description: 'Machine-readable category.' },
+    { name: 'message', type: 'string', required: true, description: 'Human-readable message (inherited from `Error`).' },
+    { name: 'status', type: 'number', description: 'HTTP status, for HTTP-level failures.' },
+    { name: 'operation', type: 'string', description: "Operation name: `'registerOrder'`, `'status'`, `'confirmOrder'`, `'refund'` or `'reverse'`." },
+    { name: 'requestId', type: 'string', description: 'Opaque id (`satim_...`) also passed to your logger, for correlation.' },
+    { name: 'cause', type: 'unknown', description: 'Underlying error, e.g. the fetch or JSON parse error.' },
+    { name: 'apiErrorCode', type: 'number', description: 'SATIM business error code (`SatimApiError`).' },
+    { name: 'field', type: 'string', description: 'Offending input field (`SatimValidationError`).' },
+    { name: 'raw', type: 'Record<string, unknown>', description: 'Raw SATIM response (`SatimApiError`). Never contains your credentials.' },
+  ]}
+/>
+
+```ts nocheck
+new SDKError(options: SDKErrorOptions)
+```
+
+You rarely construct it yourself; it is exported so you can `catch` and type-check against it.
+
+### toJSON()
+
+```ts nocheck
+toJSON(): Record<string, unknown>
+```
+
+Returns `name`, `code`, `message`, `status`, `operation`, `requestId`, `apiErrorCode` and `field`. It
+deliberately leaves out `raw` and `cause`, so `JSON.stringify(err)` is safe to send to log pipelines.
+
+```ts
+import { SDKError } from 'satim-node-sdk';
+
+try {
+  await satim.getOrderStatus({ orderId });
+} catch (err) {
+  if (err instanceof SDKError) {
+    console.error(JSON.stringify(err)); // {"name":"SatimNetworkError","code":"TIMEOUT",...}
+  }
+  throw err;
+}
+```
+
+## SDKErrorOptions
+
+Constructor options of `SDKError`. Every property maps to the field of the same name.
+
+<ParamTable
+  noDefault
+  rows={[
+    { name: 'code', type: 'SDKErrorCode', required: true, description: 'Error category.' },
+    { name: 'message', type: 'string', required: true, description: 'Error message.' },
+    { name: 'status', type: 'number', description: 'HTTP status.' },
+    { name: 'operation', type: 'string', description: 'Operation name.' },
+    { name: 'requestId', type: 'string', description: 'Request correlation id.' },
+    { name: 'cause', type: 'unknown', description: 'Underlying error.' },
+    { name: 'apiErrorCode', type: 'number', description: 'SATIM business error code.' },
+    { name: 'field', type: 'string', description: 'Field name for validation errors.' },
+    { name: 'raw', type: 'Record<string, unknown>', description: 'Raw SATIM payload.' },
+  ]}
+/>
+
+## SDKErrorCode
+
+String enum of error categories. The value of each member equals its name.
+
+| Member                  | Produced by                                                                 |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `NETWORK_ERROR`         | Transport failure (DNS, connection reset...) or a non-2xx HTTP status other than 401, 403 and 429 (`status` is set) |
+| `TIMEOUT`               | The request exceeded its timeout, or your `AbortSignal` aborted it          |
+| `UNAUTHORIZED`          | HTTP 401 or 403 (`SatimNetworkError`), or SATIM `errorCode` 5 or 401 (`SatimApiError`) |
+| `RATE_LIMIT`            | HTTP 429                                                                    |
+| `INVALID_RESPONSE`      | The response body was not valid JSON                                        |
+| `API_ERROR`             | Any other non-zero SATIM `errorCode`                                        |
+| `VALIDATION_ERROR`      | Invalid method arguments                                                    |
+| `INVALID_CONFIGURATION` | Invalid constructor configuration                                           |
+| `SSL_REQUIRED`          | `http:` base URL without `allowInsecureHttp`, or a non-HTTP(S) protocol     |
+| `INVALID_SIGNATURE`     | Reserved. Defined but not produced by the current SDK                       |
+| `UNKNOWN`               | Default for a `SatimError` constructed without a code                       |
+
+```ts
+import { SDKError, SDKErrorCode } from 'satim-node-sdk';
+
+function isTransient(err: unknown): boolean {
+  return (
+    err instanceof SDKError &&
+    [SDKErrorCode.TIMEOUT, SDKErrorCode.NETWORK_ERROR, SDKErrorCode.RATE_LIMIT].includes(err.code)
+  );
+}
+```
+
+## SatimError
+
+Backwards-compatible base class from 1.1 that every concrete error extends. Catching `SatimError` and
+catching `SDKError` are equivalent for errors thrown by the SDK.
+
+```ts nocheck
+new SatimError(message: string, options?: {
+  code?: SDKErrorCode;        // default SDKErrorCode.UNKNOWN
+  status?: number;
+  operation?: string;
+  requestId?: string;
+  cause?: unknown;
+  apiErrorCode?: number;
+  field?: string;
+  raw?: Record<string, unknown>;
+})
+```
+
+## SatimApiError
+
+SATIM processed the request and answered with a non-zero `errorCode`. Thrown by `registerOrder()` and
+`getOrderStatus()` only; the other methods return `success: false` instead.
+
+```ts nocheck
+new SatimApiError(errorCode: number, errorMessage: string, raw?: Record<string, unknown>, operation?: string)
+```
+
+- `message` is `SATIM API error [<errorCode>]: <errorMessage>`.
+- `apiErrorCode` is SATIM's code. `-1` means the SDK received a success response without `orderId` or
+  `formUrl`.
+- `code` is `UNAUTHORIZED` when the SATIM code is `5` or `401`, otherwise `API_ERROR`.
+- `raw` holds SATIM's response.
+- `errorCode` (deprecated, same as `apiErrorCode`) and `errorMessage` (deprecated, SATIM's message
+  without the prefix) remain for 1.1 compatibility.
+
+```ts
+import { SatimApiError } from 'satim-node-sdk';
+
+try {
+  await satim.registerOrder({ orderNumber: 'INV-1', amount: 1000, returnUrl: 'https://shop.example.dz/r' });
+} catch (err) {
+  if (err instanceof SatimApiError) {
+    console.warn('SATIM refused the order', err.apiErrorCode, err.message);
+  } else {
+    throw err;
+  }
+}
+```
+
+## SatimNetworkError
+
+The request did not produce a usable SATIM answer.
+
+```ts nocheck
+new SatimNetworkError(message: string, cause?: unknown, options?: {
+  status?: number; operation?: string; requestId?: string; code?: SDKErrorCode; // default NETWORK_ERROR
+})
+```
+
+| Situation            | `code`             | `status` | Message |
+| -------------------- | ------------------ | -------- | ------- |
+| Timeout or abort     | `TIMEOUT`          | –        | `SATIM request timed out after <ms>ms` |
+| HTTP 401 / 403       | `UNAUTHORIZED`     | 401/403  | `SATIM HTTP <status>: unauthorized` |
+| HTTP 429             | `RATE_LIMIT`       | 429      | `SATIM HTTP 429: rate limited` |
+| Other non-2xx        | `NETWORK_ERROR`    | status   | `SATIM HTTP <status>: <statusText>` |
+| Invalid JSON         | `INVALID_RESPONSE` | status   | `SATIM returned a malformed JSON response` |
+| Transport failure    | `NETWORK_ERROR`    | –        | `Unexpected network error: <reason>` |
+
+<Callout type="warning" title="A timeout does not mean the payment failed">
+  SATIM may have processed a request that timed out on your side. After a `TIMEOUT` on
+  `registerOrder()` or a capture/refund, check the order with `getOrderStatus()` before trying again.
+</Callout>
+
+## SatimConfigError
+
+Thrown by the `Satim` constructor.
+
+```ts nocheck
+new SatimConfigError(message: string, code?: SDKErrorCode) // default INVALID_CONFIGURATION
+```
+
+`code` is `SSL_REQUIRED` for an `http:` base URL without `allowInsecureHttp` and for unsupported
+protocols; otherwise `INVALID_CONFIGURATION`. See [Common errors](/troubleshooting/common-errors/) for
+every message.
+
+## SatimValidationError
+
+A method argument failed validation. Nothing was sent to SATIM.
+
+```ts nocheck
+new SatimValidationError(message: string, field?: string)
+```
+
+`code` is always `VALIDATION_ERROR`; `field` names the input, for example `amount`, `returnUrl`, or
+`additionalParams.note` for nested parameters.
+
+```ts
+import { SatimValidationError } from 'satim-node-sdk';
+
+try {
+  await satim.refundOrder({ orderId, amount: 12.5 });
+} catch (err) {
+  if (err instanceof SatimValidationError) {
+    console.log(err.field); // "amount"
+  }
+}
+```
+
+See [Error handling](/guides/error-handling/) for patterns that use these classes.

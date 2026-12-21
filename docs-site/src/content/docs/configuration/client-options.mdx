@@ -1,0 +1,88 @@
+---
+title: Client options
+description: Every SatimConfig option with its default, a recommended production configuration, and how the constructor validates it.
+---
+
+You configure the SDK once, when you create a `Satim` instance. All options live in one object of type
+[`SatimConfig`](/api/types/#satimconfig).
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  // required
+  username: process.env.SATIM_USERNAME ?? '',
+  password: process.env.SATIM_PASSWORD ?? '',
+  terminalId: process.env.SATIM_TERMINAL_ID ?? '',
+
+  // optional
+  sandbox: process.env.NODE_ENV !== 'production',
+  timeout: 20_000,
+  timeouts: { status: 10_000 },
+  retries: { maxRetries: 2, baseDelayMs: 300 },
+  logger: { warn: (msg, meta) => console.warn(msg, meta) },
+});
+```
+
+## All options
+
+| Option | Type | Default | Details |
+| ------ | ---- | ------- | ------- |
+| `username` | `string` | required | Merchant username |
+| `password` | `string` | required | Merchant password |
+| `terminalId` | `string` | required | Terminal ID |
+| `sandbox` | `boolean` | `false` | Use the test environment. See [Environments](/configuration/environments/) |
+| `baseUrl` | `string` | from `sandbox` | Overrides `sandbox` |
+| `allowInsecureHttp` | `boolean` | `false` | Allow `http://` in `baseUrl` (local mocks only) |
+| `timeout` | `number` | `30000` | Milliseconds. See [Timeouts and retries](/configuration/timeouts-and-retries/) |
+| `timeouts` | `OperationTimeouts` | – | Per-operation timeouts |
+| `retries` | `RetryConfig` | no retries | Opt-in retry policy |
+| `logger` | `SatimLogger` | – | See [Logging](/configuration/logging/) |
+| `verifySsl` | `boolean` | – | Deprecated, ignored |
+| `debug` | `boolean` | – | Deprecated, no effect |
+
+<Callout type="warning" title="Production is the default">
+  If you omit both `sandbox` and `baseUrl`, the client talks to the **production** gateway. Set
+  `sandbox: true` explicitly in development and test.
+</Callout>
+
+## Validation
+
+The constructor checks the configuration and throws [`SatimConfigError`](/api/errors/#satimconfigerror)
+immediately, so a misconfigured app fails at startup rather than at checkout:
+
+| Problem | Message |
+| ------- | ------- |
+| Empty credential | `"username" is required in SatimConfig` (likewise `password`, `terminalId`) |
+| Bad `timeout` | `"timeout" must be a positive integer (milliseconds)` |
+| Bad `timeouts.*` | `"timeouts.status" must be a positive integer (milliseconds)` |
+| Unparseable `baseUrl` | `Invalid baseUrl: "..."` |
+| `http://` without opt-in | `HTTPS is required for SATIM API URLs. Received: "...". Set allowInsecureHttp: true only for local development/testing.` |
+
+Credentials that contain only whitespace count as empty.
+
+## One client per credential set
+
+A `Satim` instance is cheap to create but you should reuse it: it holds the in-flight
+[idempotency](/advanced/idempotency/) map, which only protects calls made through the same instance.
+Create it once at startup (a module-level constant, or a singleton provider in a DI framework).
+
+If you operate several terminals, create one instance per terminal:
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const clients = new Map<string, Satim>([
+  ['shop-a', new Satim({ username: 'user-a', password: 'secret-a', terminalId: 'term-a', sandbox: true })],
+  ['shop-b', new Satim({ username: 'user-b', password: 'secret-b', terminalId: 'term-b', sandbox: true })],
+]);
+```
+
+The values above are placeholders; load real ones from your secret store.
+
+## Deprecated options
+
+- **`verifySsl`** — before 1.2.0, `false` disabled TLS certificate checks. It is now ignored; passing
+  `false` logs `verifySsl: false is deprecated and ignored. TLS certificate verification cannot be disabled.`
+  through `logger.warn`. Fix CA trust instead.
+- **`debug`** — before 1.2.0 it printed requests to the console. It now does nothing. Use `logger`.

@@ -1,0 +1,86 @@
+---
+title: Environments
+description: Sandbox versus production, how the SDK picks the base URL, and how to point it at a custom URL or a local mock server.
+---
+
+## Sandbox and production
+
+SATIM runs two environments with separate credentials.
+
+| | Sandbox | Production |
+| --- | --- | --- |
+| Base URL | `https://test.satim.dz/payment/rest` | `https://satim.dz/payment/rest` |
+| Select with | `sandbox: true` | `sandbox: false` or omitted |
+| Credentials | Test credentials from SATIM | Live credentials from SATIM |
+| Money moves | No | Yes |
+
+Credentials are not interchangeable: sandbox credentials fail against production and vice versa.
+Test card numbers for the sandbox are provided by SATIM with your test access; they are not part of
+this SDK.
+
+<Callout type="danger" title="Never test with production credentials">
+  Automated tests and local development should use the sandbox or a mock server. A production
+  `registerOrder()` creates a real order, and a production payment charges a real card.
+</Callout>
+
+## How the base URL is chosen
+
+1. If `baseUrl` is a non-empty string, it is used (trimmed, with one trailing slash removed) and
+   `sandbox` is ignored.
+2. Otherwise `sandbox: true` selects the sandbox URL.
+3. Otherwise the production URL is used.
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const isProd = process.env.NODE_ENV === 'production';
+
+const satim = new Satim({
+  username: process.env.SATIM_USERNAME ?? '',
+  password: process.env.SATIM_PASSWORD ?? '',
+  terminalId: process.env.SATIM_TERMINAL_ID ?? '',
+  sandbox: !isProd,
+});
+```
+
+Prefer an explicit flag such as `SATIM_ENV=production` over deriving the environment from
+`NODE_ENV`, so a staging deployment running with `NODE_ENV=production` does not accidentally take
+real payments.
+
+## Custom base URL
+
+`baseUrl` exists for proxies, egress gateways and mock servers. Endpoint paths (`/register.do`, ...)
+are appended to it.
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  baseUrl: 'https://payments-proxy.internal.example/satim/rest',
+});
+```
+
+`baseUrl` must use `https:`. Any other protocol is rejected with a
+[`SatimConfigError`](/api/errors/#satimconfigerror) whose code is `SSL_REQUIRED`.
+
+## Local mock servers over HTTP
+
+For a mock server on your machine or in CI, opt in to plain HTTP:
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  baseUrl: 'http://127.0.0.1:4010',
+  allowInsecureHttp: true,
+});
+```
+
+Never enable `allowInsecureHttp` with real credentials: they are sent in the request body. See
+[Testing](/guides/testing/) for mocking strategies.

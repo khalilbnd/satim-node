@@ -1,0 +1,45 @@
+---
+title: Links and resources
+description: The repository, npm package, changelog, issue tracker, contribution guide, security policy and license.
+---
+
+## Project
+
+<Cards>
+  <LinkCard title="GitHub repository" href="https://github.com/khalilbnd/satim-node">Source code, examples and CI.</LinkCard>
+  <LinkCard title="npm package" href="https://www.npmjs.com/package/satim-node-sdk">satim-node-sdk on the npm registry.</LinkCard>
+  <LinkCard title="Changelog" href="https://github.com/khalilbnd/satim-node/blob/main/CHANGELOG.md">Every release and what changed.</LinkCard>
+  <LinkCard title="Issue tracker" href="https://github.com/khalilbnd/satim-node/issues">Report bugs and request features.</LinkCard>
+</Cards>
+
+## Contributing
+
+The [contributing guide](https://github.com/khalilbnd/satim-node/blob/main/CONTRIBUTING.md) explains
+how to set up the project, run the tests and submit a pull request. Commits follow the Conventional
+Commits format, which is checked automatically.
+
+```bash
+git clone https://github.com/khalilbnd/satim-node.git
+cd satim-node
+npm ci
+npm test
+```
+
+Documentation lives in `docs-site/`. The docs workflow type-checks every TypeScript example on this site
+against the SDK, checks that every public export is documented, and verifies every internal link.
+
+## Security
+
+- [Security policy](https://github.com/khalilbnd/satim-node/blob/main/SECURITY.md)
+- [Report a vulnerability privately](https://github.com/khalilbnd/satim-node/security/advisories/new)
+
+## License
+
+Released under the [MIT License](https://github.com/khalilbnd/satim-node/blob/main/LICENSE).
+
+## SATIM
+
+- [SATIM website](https://www.satim.dz/) — the operator of the interbank payment network in Algeria.
+
+Merchant accounts, credentials, test cards and gateway documentation are provided by SATIM and your
+acquiring bank. This project is not affiliated with SATIM.

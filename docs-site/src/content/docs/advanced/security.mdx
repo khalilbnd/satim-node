@@ -1,0 +1,65 @@
+---
+title: Security
+description: What the SDK protects by default - HTTPS, credential handling, prototype pollution, no logging - and what remains your responsibility.
+---
+
+## Built-in protections
+
+| Protection | How |
+| ---------- | --- |
+| **HTTPS only** | `baseUrl` must be `https:`. `http:` requires `allowInsecureHttp: true`; other protocols are rejected. |
+| **TLS cannot be disabled** | `verifySsl: false` is ignored since 1.2.0. |
+| **Credentials stay internal** | Added to the request body at send time; never passed to the logger, never attached to errors. |
+| **No console output** | The SDK never calls `console.*`. |
+| **Metadata-only logging** | The logger gets endpoint, status, timing and ids, not payloads or card data. |
+| **Safe error serialization** | `toJSON()` omits `raw` and `cause`. |
+| **Prototype-pollution guard** | `additionalParams` is copied into a null-prototype object; `__proto__`, `constructor` and `prototype` keys are rejected. |
+| **Input validation** | Amounts, URLs and ids are checked before sending. |
+| **No runtime dependencies** | Nothing transitive to compromise. Releases are published with npm provenance. |
+
+## Your responsibilities
+
+### Keep credentials secret
+
+- Server-side only. Never ship them in a browser or mobile bundle.
+- Load them from a secret store or environment variables; keep `.env` out of git.
+- Separate sandbox and production credentials; never use production ones in tests.
+- Rotate them if they appear in a log, a ticket, a screenshot or a commit.
+
+### Never trust the redirect
+
+The customer controls the browser that lands on your `returnUrl`. Treat the query string as a hint:
+
+- Look the order up in **your** database by the SATIM `orderId` and confirm it belongs to the session
+  or user.
+- Call `getOrderStatus()` from your server and check the amount before fulfilling.
+- Make the handler idempotent so refreshing the page cannot fulfil twice.
+
+### Protect money-moving endpoints
+
+`refundOrder()`, `confirmOrder()` and `reverseOrder()` should sit behind authentication and
+authorization (admin or back-office only), with an audit trail and duplicate protection.
+
+### Handle response data carefully
+
+`status.raw`, `status.cardAuthInfo` and `err.raw` can contain masked card numbers and cardholder
+names. Do not log them wholesale or return them to the client. Store only what you need.
+
+### Use HTTPS for your own URLs
+
+`returnUrl` and `failUrl` must parse as URLs, but the SDK does not force them to use HTTPS. In
+production, always use `https://` for them.
+
+### Keep the SDK updated
+
+```bash
+npm audit
+npm audit signatures   # verifies registry signatures and provenance
+```
+
+## Reporting a vulnerability
+
+Do not open a public issue. Use the repository's
+[private security advisory form](https://github.com/khalilbnd/satim-node/security/advisories/new).
+See the [security policy](https://github.com/khalilbnd/satim-node/blob/main/SECURITY.md) for what to
+include. Never include real card numbers or production credentials in a report.

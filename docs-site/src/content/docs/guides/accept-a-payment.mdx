@@ -1,0 +1,131 @@
+---
+title: Accept a payment
+description: A production-ready checkout flow - persist the order, register it with SATIM, redirect, and handle the customer's return.
+---
+
+This guide builds the full checkout flow on top of the [Quick start](/getting-started/quick-start/).
+The examples use a tiny `orders` repository to stand in for your database; replace it with your own.
+
+```ts title="orders.ts"
+export interface Order {
+  id: string; // your order number
+  amountCentimes: number;
+  status: 'pending' | 'paid' | 'failed';
+  satimOrderId?: string;
+}
+
+export declare const orders: {
+  create(order: Order): Promise<void>;
+  get(id: string): Promise<Order | undefined>;
+  findBySatimId(satimOrderId: string): Promise<Order | undefined>;
+  update(id: string, patch: Partial<Order>): Promise<void>;
+};
+```
+
+## 1. Create the order in your database first
+
+Persist the order **before** calling SATIM. If anything fails later, you still have a record to
+reconcile against.
+
+```ts
+import { randomUUID } from 'node:crypto';
+
+declare const orders: {
+  create(order: { id: string; amountCentimes: number; status: 'pending' }): Promise<void>;
+};
+
+const orderNumber = `ORD-${randomUUID()}`;
+await orders.create({ id: orderNumber, amountCentimes: 250000, status: 'pending' });
+```
+
+`orderNumber` must be unique per payment attempt: SATIM rejects an order number it has already
+registered. If a customer retries after a failure, register a new number (for example, append an
+attempt counter).
+
+## 2. Register the order with SATIM
+
+```ts
+import { SatimLanguage } from 'satim-node-sdk';
+
+declare const orders: { update(id: string, patch: { satimOrderId: string }): Promise<void> };
+declare const orderNumber: string;
+
+const { orderId, formUrl } = await satim.registerOrder({
+  orderNumber,
+  amount: 250000,
+  returnUrl: 'https://shop.example.dz/payment/return',
+  failUrl: 'https://shop.example.dz/payment/failed',
+  description: `Order ${orderNumber}`,
+  language: SatimLanguage.FR,
+});
+
+await orders.update(orderNumber, { satimOrderId: orderId });
+// now redirect the browser to formUrl
+```
+
+- **Store `orderId`.** It is the key for every later call and arrives in the redirect query string.
+- **Amount** is in centimes. See [Amounts and currency](/concepts/amounts-and-currency/).
+- **`failUrl`** defaults to `returnUrl` when omitted. Using one URL is fine, since you verify the status
+  either way.
+- **`additionalParams`** lets you attach string metadata, sent as `jsonParams`. Check with SATIM which
+  keys your terminal accepts.
+
+## 3. Redirect the customer
+
+Send an HTTP redirect (or return `formUrl` to your front end and navigate there). Do not embed the page
+in an iframe unless SATIM has confirmed your setup supports it.
+
+```ts nocheck
+res.redirect(303, formUrl);
+```
+
+## 4. Handle the return
+
+SATIM sends the customer back to `returnUrl` or `failUrl` with `orderId` in the query string. The
+redirect proves nothing by itself: anyone can visit that URL. Always ask SATIM.
+
+```ts
+import { OrderStatus } from 'satim-node-sdk';
+
+declare const orders: {
+  findBySatimId(id: string): Promise<{ id: string; amountCentimes: number; status: string } | undefined>;
+  update(id: string, patch: { status: 'paid' | 'failed' }): Promise<void>;
+};
+
+async function handleReturn(satimOrderId: string): Promise<'paid' | 'failed' | 'pending'> {
+  const order = await orders.findBySatimId(satimOrderId);
+  if (!order) throw new Error('Unknown order');
+  if (order.status === 'paid') return 'paid'; // already processed: idempotent
+
+  const status = await satim.getOrderStatus({ orderId: satimOrderId });
+
+  if (satim.isPaymentSuccessful(status) && status.amount === order.amountCentimes) {
+    await orders.update(order.id, { status: 'paid' });
+    return 'paid';
+  }
+  if (status.orderStatus === OrderStatus.REGISTERED || status.orderStatus === OrderStatus.INITIATED) {
+    return 'pending';
+  }
+  await orders.update(order.id, { status: 'failed' });
+  return 'failed';
+}
+```
+
+What this does right:
+
+- **Looks the order up by SATIM's id** from your own database, so a forged `orderId` for someone
+  else's order cannot mark yours as paid.
+- **Is idempotent**: a refresh of the return page does not process the order twice.
+- **Checks the amount** against what you registered.
+- **Treats "not finished" separately** from "failed". See [Verify payments](/guides/verify-payments/).
+
+## 5. Show the result
+
+For a declined payment, show a message from
+[`getLocalizedMessage(status.actionCode, lang)`](/api/utilities/#getlocalizedmessage) and offer a
+new attempt with a new `orderNumber`.
+
+## Complete examples
+
+- [Express](/examples/express/)
+- [NestJS](/examples/nestjs/)

@@ -1,0 +1,112 @@
+---
+title: Verify payments
+description: Decide whether an order is paid using getOrderStatus() - every order state, amount checks, the redirect race and reconciliation.
+---
+
+Verifying is the most important step of the integration. A customer reaching your `returnUrl` does not
+mean they paid. Only [`getOrderStatus()`](/api/satim/#getorderstatus), called from your server,
+tells you.
+
+## The decision table
+
+```ts
+import { OrderStatus, type OrderStatusResponse } from 'satim-node-sdk';
+
+type Outcome = 'paid' | 'held' | 'pending' | 'failed';
+
+function outcomeOf(status: OrderStatusResponse): Outcome {
+  switch (status.orderStatus) {
+    case OrderStatus.AUTHORIZED:
+      return 'paid';
+    case OrderStatus.PRE_AUTHORIZED:
+      return 'held'; // two-phase: capture with confirmOrder()
+    case OrderStatus.REGISTERED:
+    case OrderStatus.INITIATED:
+      return 'pending';
+    case OrderStatus.DECLINED:
+    case OrderStatus.CANCELLED:
+    case OrderStatus.REVERSED:
+      return 'failed';
+  }
+}
+```
+
+If you only need a yes/no and you do not use two-phase payments,
+[`isPaymentSuccessful()`](/api/satim/#ispaymentsuccessful) is enough. Remember that it is also
+`true` for `PRE_AUTHORIZED`.
+
+## Check the amount
+
+Compare `status.amount` (centimes) with the amount you stored when you registered the order. A
+mismatch means something is wrong; do not fulfil automatically.
+
+```ts
+import type { OrderStatusResponse } from 'satim-node-sdk';
+
+function amountMatches(status: OrderStatusResponse, expectedCentimes: number): boolean {
+  return status.amount === expectedCentimes && status.currency === '012';
+}
+```
+
+## The redirect race
+
+The customer's browser can reach your `returnUrl` slightly before SATIM's status reflects the
+payment, so the first check may still say `REGISTERED`. Handle it by checking again after a short
+delay, then falling back to a background check:
+
+```ts
+import { OrderStatus } from 'satim-node-sdk';
+
+async function statusWithRecheck(orderId: string) {
+  let status = await satim.getOrderStatus({ orderId });
+  if (status.orderStatus === OrderStatus.REGISTERED) {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    status = await satim.getOrderStatus({ orderId });
+  }
+  return status;
+}
+```
+
+If the order is still pending after that, show a "payment processing" page and let a background job
+decide.
+
+## Reconcile in the background
+
+Customers close tabs, networks drop, and redirects never arrive. A periodic job that re-checks your
+pending orders catches all of these:
+
+```ts
+import { OrderStatus } from 'satim-node-sdk';
+
+declare const orders: {
+  listPendingOlderThan(minutes: number): Promise<Array<{ id: string; satimOrderId: string }>>;
+  update(id: string, patch: { status: 'paid' | 'failed' }): Promise<void>;
+};
+
+const FAILED = new Set([OrderStatus.DECLINED, OrderStatus.CANCELLED, OrderStatus.REVERSED]);
+
+async function reconcilePending(): Promise<void> {
+  for (const order of await orders.listPendingOlderThan(10)) {
+    const status = await satim.getOrderStatus({ orderId: order.satimOrderId });
+    if (satim.isPaymentSuccessful(status)) {
+      await orders.update(order.id, { status: 'paid' });
+    } else if (FAILED.has(status.orderStatus)) {
+      await orders.update(order.id, { status: 'failed' });
+    }
+    // REGISTERED / INITIATED: leave pending; expire it after your own deadline
+  }
+}
+```
+
+## Why the payment failed
+
+For declined payments, `status.actionCode` explains why. Turn it into a customer-facing message with
+[`getLocalizedMessage()`](/api/utilities/#getlocalizedmessage), or read
+`status.actionCodeDescription` for SATIM's own text. See [Action codes](/api/action-codes/).
+
+## When getOrderStatus() throws
+
+- `SatimApiError`: SATIM rejected the query (for example an unknown `orderId`). Do not change the order.
+- `SatimNetworkError`: you do not know the state. Leave the order pending and let reconciliation retry.
+
+See [Error handling](/guides/error-handling/).

@@ -1,0 +1,90 @@
+---
+title: Two-phase payments
+description: Hold funds first and capture later with confirmOrder(), or release the hold with reverseOrder().
+---
+
+With two-phase payments, the customer's payment only **holds** the amount on their card
+(`PRE_AUTHORIZED`). You capture it later, for example when the goods ship, or release it if the order
+is cancelled.
+
+Whether your terminal works in one or two phases is configured by SATIM for your merchant account, not
+by the SDK. If you are unsure, make a sandbox payment and look at `orderStatus` afterwards: `1` means
+two-phase, `2` means one-phase.
+
+<Flow
+  caption="Two-phase flow. Capture or release happens in a separate server-side call."
+  steps={[
+    { title: 'registerOrder()', detail: 'REGISTERED' },
+    { title: 'Customer pays', detail: 'PRE_AUTHORIZED' },
+    { title: 'confirmOrder()', detail: 'AUTHORIZED', accent: true },
+    { title: 'or reverseOrder()', detail: 'hold released' },
+  ]}
+/>
+
+## Capture with confirmOrder()
+
+```ts
+import { OrderStatus } from 'satim-node-sdk';
+
+const status = await satim.getOrderStatus({ orderId });
+
+if (status.orderStatus === OrderStatus.PRE_AUTHORIZED) {
+  const result = await satim.confirmOrder({ orderId, amount: status.amount });
+
+  if (result.success) {
+    // captured: the order is now AUTHORIZED
+  } else {
+    console.error('capture refused', result.errorCode, result.errorMessage);
+  }
+}
+```
+
+- `amount` is in centimes. The SDK's type documentation says it must equal the original amount; check
+  with SATIM before relying on partial captures.
+- `confirmOrder()` **does not throw** when SATIM refuses the capture. It returns
+  `{ success: false, errorCode, errorMessage }`. Always check `success`.
+- It still throws `SatimValidationError` for bad input and `SatimNetworkError` for transport
+  problems.
+
+## Release with reverseOrder()
+
+```ts
+const result = await satim.reverseOrder({ orderId });
+
+if (!result.success) {
+  console.error('reverse refused', result.errorCode, result.errorMessage);
+}
+```
+
+Use `reverseOrder()` before capture. After capture, give money back with
+[`refundOrder()`](/guides/refunds-and-reversals/).
+
+## After a timeout
+
+If `confirmOrder()` throws a `SatimNetworkError` with code `TIMEOUT`, you do not know whether SATIM
+captured. Check before trying again:
+
+```ts
+import { OrderStatus, SatimNetworkError, SDKErrorCode } from 'satim-node-sdk';
+
+async function captureSafely(orderId: string, amount: number): Promise<boolean> {
+  try {
+    return (await satim.confirmOrder({ orderId, amount })).success;
+  } catch (err) {
+    if (err instanceof SatimNetworkError && err.code === SDKErrorCode.TIMEOUT) {
+      const status = await satim.getOrderStatus({ orderId });
+      if (status.orderStatus === OrderStatus.AUTHORIZED) return true; // it went through
+      if (status.orderStatus === OrderStatus.PRE_AUTHORIZED) {
+        return (await satim.confirmOrder({ orderId, amount })).success;
+      }
+      return false;
+    }
+    throw err;
+  }
+}
+```
+
+## Holds expire
+
+Card networks do not hold funds forever. How long a pre-authorization stays valid depends on SATIM
+and the issuing bank; capture promptly and ask SATIM for the limit that applies to your terminal.

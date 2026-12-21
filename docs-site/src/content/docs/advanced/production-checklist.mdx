@@ -1,0 +1,51 @@
+---
+title: Production checklist
+description: Everything to verify before you switch your SATIM integration from the sandbox to live payments.
+---
+
+Go through this list before taking real payments.
+
+## Configuration
+
+- [ ] Production credentials come from a secret store, not from code or a committed file.
+- [ ] The client selects production explicitly (`sandbox: false` from a dedicated setting such as
+      `SATIM_ENV`), not by accident.
+- [ ] `allowInsecureHttp` is not set.
+- [ ] No deprecated options (`verifySsl`, `debug`) remain.
+- [ ] A single `Satim` instance per terminal is created at startup and reused.
+- [ ] Timeouts fit your platform: the SATIM timeout is shorter than your own HTTP server or load
+      balancer timeout.
+
+## Payment flow
+
+- [ ] Orders are written to your database **before** `registerOrder()`.
+- [ ] `orderNumber` is unique per attempt.
+- [ ] SATIM's `orderId` is stored with the order.
+- [ ] `returnUrl` and `failUrl` use `https://` and point to production hosts.
+- [ ] The return handler calls `getOrderStatus()` and checks the amount; it never trusts the redirect.
+- [ ] The return handler is idempotent.
+- [ ] Pending orders are reconciled by a background job.
+- [ ] Two-phase terminals: holds are captured or released promptly.
+- [ ] Refund and capture endpoints are authenticated, audited and protected against duplicates.
+
+## Errors and observability
+
+- [ ] Every SDK call is wrapped in error handling that distinguishes validation, API and network errors.
+- [ ] Clients receive generic messages; `err.raw` and `err.cause` are never returned.
+- [ ] A logger is configured, and its output goes to your log platform.
+- [ ] Alerts fire on `UNAUTHORIZED` (credential problems) and on bursts of `TIMEOUT` / `NETWORK_ERROR`.
+- [ ] `requestId` is logged with failures so they can be traced.
+- [ ] Retries, if enabled, are understood for money-moving calls.
+
+## Customer experience
+
+- [ ] The payment page language matches the customer's language.
+- [ ] Decline reasons are shown with `getLocalizedMessage()` or a fallback message.
+- [ ] A "processing" page exists for orders still pending after the return.
+- [ ] Customers can retry a failed payment.
+
+## Final checks
+
+- [ ] One full payment, refund (or reversal) and status check has been done end to end in the sandbox.
+- [ ] `npm audit` and `npm audit signatures` are clean for your app.
+- [ ] Node.js is a maintained version (18 or newer is required).

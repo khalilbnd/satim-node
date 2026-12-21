@@ -1,0 +1,115 @@
+---
+title: Error handling
+description: The four kinds of failure, how to tell them apart with instanceof and code, and what your application should do for each.
+---
+
+Every error the SDK throws extends [`SDKError`](/api/errors/#sdkerror). There are four kinds, and each
+calls for a different reaction.
+
+| Error | Means | Was a request sent? | What to do |
+| ----- | ----- | ------------------- | ---------- |
+| `SatimConfigError` | Bad constructor options | No | Fix configuration; fail at startup |
+| `SatimValidationError` | Bad method argument | No | Fix the input (a bug or bad user input) |
+| `SatimApiError` | SATIM refused the request | Yes, answered | Show or log the reason; don't retry blindly |
+| `SatimNetworkError` | No usable answer | Maybe | Outcome unknown; check status, retry if safe |
+
+Plus one non-throwing case: `confirmOrder()`, `refundOrder()` and `reverseOrder()` return
+`success: false` for SATIM business errors.
+
+## A complete handler
+
+```ts
+import {
+  SatimApiError,
+  SatimNetworkError,
+  SatimValidationError,
+  SDKErrorCode,
+} from 'satim-node-sdk';
+
+interface HttpError {
+  status: number;
+  body: { error: string; requestId?: string };
+}
+
+function toHttpError(err: unknown): HttpError {
+  if (err instanceof SatimValidationError) {
+    return { status: 400, body: { error: `Invalid ${err.field ?? 'input'}` } };
+  }
+  if (err instanceof SatimApiError) {
+    if (err.code === SDKErrorCode.UNAUTHORIZED) {
+      // our credentials are wrong: alert operators, do not blame the customer
+      return { status: 503, body: { error: 'Payments are temporarily unavailable' } };
+    }
+    return { status: 422, body: { error: 'The payment could not be created' } };
+  }
+  if (err instanceof SatimNetworkError) {
+    const requestId = err.requestId;
+    const body = requestId ? { error: 'Payment gateway unavailable', requestId } : { error: 'Payment gateway unavailable' };
+    return { status: err.code === SDKErrorCode.TIMEOUT ? 504 : 502, body };
+  }
+  return { status: 500, body: { error: 'Internal error' } };
+}
+```
+
+<Callout type="danger" title="Do not send raw errors to the client">
+  `err.raw` contains SATIM's full response, and `err.cause` can contain internal details. Return a
+  generic message and log `JSON.stringify(err)` instead; `toJSON()` leaves both fields out.
+</Callout>
+
+## Network errors in detail
+
+`SatimNetworkError.code` tells you what happened:
+
+| `code` | Cause | Retry? |
+| ------ | ----- | ------ |
+| `TIMEOUT` | Timeout or your `AbortSignal` | After checking status, for money-moving calls |
+| `NETWORK_ERROR` | DNS, connection refused, HTTP 5xx and other HTTP errors | Yes, if transient (`status` ≥ 500 or absent) |
+| `RATE_LIMIT` | HTTP 429 | Yes, with backoff |
+| `UNAUTHORIZED` | HTTP 401 / 403 | No: fix credentials or IP allow-listing |
+| `INVALID_RESPONSE` | Body was not JSON (for example an HTML error page) | Not automatically |
+
+The SDK can retry the transient ones for you; see
+[Timeouts and retries](/configuration/timeouts-and-retries/).
+
+## API errors in detail
+
+`SatimApiError` is thrown by `registerOrder()` and `getOrderStatus()` when SATIM answers with a
+non-zero `errorCode`:
+
+- `apiErrorCode` is SATIM's code; `message` is `SATIM API error [<code>]: <SATIM message>`.
+- `code` is `UNAUTHORIZED` for SATIM codes `5` and `401`, otherwise `API_ERROR`.
+- `apiErrorCode: -1` is the SDK's own code for a success response that lacks `orderId` or `formUrl`.
+
+The meaning of other error codes is defined by SATIM; log them with the `requestId` and check SATIM's
+merchant documentation.
+
+## Handling success: false
+
+```ts
+const result = await satim.refundOrder({ orderId, amount: 50000 });
+
+if (!result.success) {
+  // SATIM processed and refused: not a transport problem, retrying the same call won't help
+  console.warn('refund refused', { errorCode: result.errorCode, errorMessage: result.errorMessage });
+}
+```
+
+## Catch-all
+
+`SDKError` and `SatimError` catch every SDK error:
+
+```ts
+import { SDKError } from 'satim-node-sdk';
+
+try {
+  await satim.getOrderStatus({ orderId });
+} catch (err) {
+  if (err instanceof SDKError) {
+    console.error('SATIM call failed', err.toJSON());
+  } else {
+    throw err; // not from the SDK
+  }
+}
+```
+
+For the exact message of each error, see [Common errors](/troubleshooting/common-errors/).

@@ -1,0 +1,77 @@
+---
+title: Payment lifecycle
+description: The SATIM order states, which SDK call moves an order between them, and the difference between one-phase and two-phase payments.
+---
+
+## Order states
+
+Every SATIM order is in one of seven states, exposed as
+[`OrderStatus`](/api/enums/#orderstatus) on `getOrderStatus()` results.
+
+| State | Value | Final? | What you should do |
+| ----- | ----- | ------ | ------------------ |
+| `REGISTERED` | 0 | No | Customer has not paid yet. Wait or check again later. |
+| `INITIATED` | 5 | No | Payment started, not confirmed by the bank. Check again later. |
+| `PRE_AUTHORIZED` | 1 | No | Funds held. Capture with `confirmOrder()` or release with `reverseOrder()`. |
+| `AUTHORIZED` | 2 | Yes* | Paid. Fulfil the order. *Can still be refunded. |
+| `DECLINED` | 6 | Yes | Payment refused. Show a message, allow a new attempt. |
+| `CANCELLED` | 3 | Yes | Authorization cancelled. Do not fulfil. |
+| `REVERSED` | 4 | Yes | Reversed. Do not fulfil. |
+
+## One-phase payments
+
+On a terminal that authorizes and captures in one step, the order goes from `REGISTERED` to
+`AUTHORIZED` (or `DECLINED`).
+
+<Flow
+  caption="One-phase: authorization and capture happen together."
+  steps={[
+    { title: 'registerOrder()', detail: 'REGISTERED' },
+    { title: 'Customer pays', detail: 'on SATIM page' },
+    { title: 'getOrderStatus()', detail: 'AUTHORIZED or DECLINED', accent: true },
+    { title: 'refundOrder()', detail: 'optional, later' },
+  ]}
+/>
+
+## Two-phase payments
+
+If your terminal is configured for pre-authorization, a successful payment only holds the funds. You
+then decide to capture or release them.
+
+<Flow
+  caption="Two-phase: the hold is captured or released in a second call."
+  steps={[
+    { title: 'registerOrder()', detail: 'REGISTERED' },
+    { title: 'Customer pays', detail: 'PRE_AUTHORIZED' },
+    { title: 'confirmOrder()', detail: 'capture → AUTHORIZED', accent: true },
+    { title: 'or reverseOrder()', detail: 'release the hold' },
+  ]}
+/>
+
+Whether a terminal is one-phase or two-phase is set up on the SATIM side, not by the SDK. Check
+`orderStatus` after payment to see which one you got. See
+[Two-phase payments](/guides/two-phase-payments/).
+
+## Which call for which situation
+
+| Situation | Call |
+| --------- | ---- |
+| Start a payment | [`registerOrder()`](/api/satim/#registerorder) |
+| Customer returned, or a job is reconciling | [`getOrderStatus()`](/api/satim/#getorderstatus) |
+| Capture a held amount | [`confirmOrder()`](/api/satim/#confirmorder) |
+| Cancel before capture | [`reverseOrder()`](/api/satim/#reverseorder) |
+| Give money back after capture | [`refundOrder()`](/api/satim/#refundorder) |
+
+<Callout type="note" title="isPaymentSuccessful() and two-phase payments">
+  `isPaymentSuccessful()` returns `true` for both `AUTHORIZED` and `PRE_AUTHORIZED`. On a two-phase
+  terminal, "successful" means the hold succeeded; you still need to capture.
+</Callout>
+
+## Identifiers
+
+Two identifiers travel through the lifecycle. Keep both.
+
+| Identifier | Who creates it | Where it appears |
+| ---------- | -------------- | ---------------- |
+| `orderNumber` | You | `registerOrder()` input, `OrderStatusResponse.orderNumber` |
+| `orderId` | SATIM | `registerOrder()` result, the redirect query string, and the input of every other call |

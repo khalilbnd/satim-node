@@ -1,0 +1,52 @@
+---
+title: Action codes
+description: SATIM action codes that getLocalizedMessage() translates into Arabic, French and English, with the exact message text.
+---
+
+SATIM reports the outcome of a card authorization as a numeric **action code**, available as
+`OrderStatusResponse.actionCode`. The SDK ships Arabic, French and English messages for the codes
+below and returns them from [`getLocalizedMessage()`](/api/utilities/#getlocalizedmessage).
+
+The mapping table itself is internal (not exported). This page lists its full contents.
+
+| Code  | English | Français | العربية |
+| ----- | ------- | -------- | ------- |
+| `0`   | Approved / Valid Card | Approuvé / Carte valide | <span dir="rtl" lang="ar">تمت الموافقة / بطاقة صالحة</span> |
+| `101` | Expired card | Carte expirée | <span dir="rtl" lang="ar">بطاقة منتهية الصلاحية</span> |
+| `111` | Invalid cardholder name | Nom du porteur invalide | <span dir="rtl" lang="ar">اسم صاحب البطاقة غير صالح</span> |
+| `116` | Insufficient card balance | Solde insuffisant | <span dir="rtl" lang="ar">رصيد البطاقة غير كافٍ</span> |
+| `117` | Incorrect CVV2 | CVV2 incorrect | <span dir="rtl" lang="ar">رمز CVV2 غير صحيح</span> |
+| `119` | Card not authorized for online payment service | Carte non autorisée pour le paiement en ligne | <span dir="rtl" lang="ar">البطاقة غير مصرح لها بخدمة الدفع عبر الإنترنت</span> |
+| `120` | Terminal or amount limit exceeded | Limite du terminal ou du montant dépassée | <span dir="rtl" lang="ar">تجاوز حد المحطة أو المبلغ</span> |
+| `121` | Card limit exceeded | Limite de la carte dépassée | <span dir="rtl" lang="ar">تجاوز حد البطاقة</span> |
+| `125` | Card not active and valid for online payment service | Carte inactive ou invalide pour le paiement en ligne | <span dir="rtl" lang="ar">البطاقة غير نشطة وصالحة لخدمة الدفع عبر الإنترنت</span> |
+| `157` | Incorrect expiration date entry | Date d'expiration saisie incorrecte | <span dir="rtl" lang="ar">إدخال تاريخ انتهاء غير صحيح</span> |
+| `200` | Card no longer exists on the issuer's server | La carte n'existe plus sur le serveur de l'émetteur | <span dir="rtl" lang="ar">البطاقة لم تعد موجودة في خادم المصدر</span> |
+| `208` | LOST card | Carte perdue | <span dir="rtl" lang="ar">بطاقة مفقودة</span> |
+| `209` | STOLEN card | Carte volée | <span dir="rtl" lang="ar">بطاقة مسروقة</span> |
+| `210` | TEMPORARILY BLOCKED | Carte temporairement bloquée | <span dir="rtl" lang="ar">موقوفة مؤقتاً</span> |
+| `380` | Exceeded allowed number of passwords | Nombre de mots de passe autorisé dépassé | <span dir="rtl" lang="ar">تجاوز عدد كلمات المرور المسموح به</span> |
+
+Any other code returns `Unknown Error / خطأ غير معروف`. SATIM can return codes that are not in
+this table. For those, fall back to `actionCodeDescription` from the status response or to a generic
+message of your own.
+
+```ts
+import { getLocalizedMessage } from 'satim-node-sdk';
+
+const status = await satim.getOrderStatus({ orderId });
+
+if (!satim.isPaymentSuccessful(status)) {
+  const message = getLocalizedMessage(status.actionCode, 'fr');
+  const text = message.startsWith('Unknown Error')
+    ? status.actionCodeDescription ?? 'Le paiement a échoué.'
+    : message;
+  console.log(text);
+}
+```
+
+<Callout type="note" title="Action codes and error codes are different">
+  `actionCode` describes the card authorization. `errorCode` (in `SatimApiError.apiErrorCode` or the
+  `success: false` results) describes whether SATIM accepted your API request. Do not pass an
+  `errorCode` to `getLocalizedMessage()`.
+</Callout>

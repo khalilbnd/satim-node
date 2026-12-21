@@ -1,0 +1,108 @@
+---
+title: Timeouts and retries
+description: How the SDK resolves a request timeout, how to cancel a call with AbortSignal, and when the opt-in retry policy retries.
+---
+
+## Timeouts
+
+Every request has a timeout. The SDK uses the first value that is set:
+
+1. `timeout` in the call's [`RequestOptions`](/api/types/#requestoptions)
+2. The operation's entry in `timeouts` ([`OperationTimeouts`](/api/types/#operationtimeouts))
+3. The client-wide `timeout`
+4. The default, **30,000 ms**
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  sandbox: true,
+  timeout: 20_000, // everything
+  timeouts: {
+    status: 8_000, // getOrderStatus()
+    refund: 45_000, // refundOrder()
+  },
+});
+
+// this call only: 5 seconds
+await satim.getOrderStatus({ orderId: 'order-id-from-satim' }, { timeout: 5_000 });
+```
+
+The keys of `timeouts` are operation names, not method names:
+
+| Method | `timeouts` key |
+| ------ | -------------- |
+| `registerOrder()` | `registerOrder` |
+| `getOrderStatus()` | `status` |
+| `confirmOrder()` | `confirmOrder` |
+| `refundOrder()` | `refund` |
+| `reverseOrder()` | `reverse` |
+
+`timeouts.token` is accepted but reserved; no method uses it.
+
+A timeout throws [`SatimNetworkError`](/api/errors/#satimnetworkerror) with code `TIMEOUT` and the message
+`SATIM request timed out after <ms>ms`. With retries enabled, the timeout applies to **each attempt**.
+
+## Cancelling with AbortSignal
+
+Pass a `signal` to cancel a call yourself, for example when the incoming HTTP request is closed:
+
+```ts
+const controller = new AbortController();
+setTimeout(() => controller.abort(), 3_000);
+
+await satim.getOrderStatus({ orderId }, { signal: controller.signal });
+```
+
+An abort is reported the same way as a timeout: `SatimNetworkError` with code `TIMEOUT`.
+
+## Retries
+
+Retries are **off by default** (`maxRetries: 0`). Turn them on with [`retries`](/api/types/#retryconfig):
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  sandbox: true,
+  retries: { maxRetries: 2, baseDelayMs: 250 },
+});
+```
+
+### What is retried
+
+| Failure | Retried? |
+| ------- | -------- |
+| Timeout or abort (`TIMEOUT`) | Yes |
+| Connection or DNS failure (`NETWORK_ERROR`) | Yes |
+| HTTP 429 (`RATE_LIMIT`) | Yes |
+| HTTP 500 and above | Yes |
+| Other HTTP 4xx, including 401 and 403 | No |
+| Malformed JSON (`INVALID_RESPONSE`) | No |
+| SATIM business error (`SatimApiError`, `success: false`) | No |
+| Validation error | No (nothing was sent) |
+
+### Backoff
+
+The delay before retry *n* (starting at 0) is `baseDelayMs * 2^n`. With the default `baseDelayMs`
+of 200 ms and `maxRetries: 3`, the waits are 200, 400 and 800 ms. There is no jitter. Each retry
+calls `logger.warn('Retrying SATIM request', { endpoint, attempt, delayMs, requestId, operation })`,
+and all attempts share one `requestId`.
+
+Setting `retryOnNetworkError: false` disables retries entirely, even with `maxRetries > 0`.
+
+<Callout type="warning" title="Retries and money-moving calls">
+  A timeout does not tell you whether SATIM processed the request. Retrying `refundOrder()` or
+  `confirmOrder()` after a timeout could act twice if SATIM did receive the first attempt. If you enable
+  retries, consider passing `{ timeout }` generously on those calls, and reconcile with
+  `getOrderStatus()` after any `TIMEOUT`. See [Idempotency](/advanced/idempotency/).
+</Callout>
+
+An aborted `signal` is classified as `TIMEOUT` and is therefore retryable; the retries fail
+immediately because the signal stays aborted, so the call still ends with `TIMEOUT`.

@@ -1,0 +1,82 @@
+---
+title: Logging
+description: Plug your own logger into the SDK. It receives request metadata only - never credentials, payloads or card data.
+---
+
+The SDK never writes to `console`. To observe what it does, pass a
+[`SatimLogger`](/api/types/#satimlogger): any object with optional `debug`, `info`, `warn` and `error`
+methods taking `(message, meta)`.
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  sandbox: true,
+  logger: {
+    info: (message, meta) => console.info('[satim]', message, meta),
+    warn: (message, meta) => console.warn('[satim]', message, meta),
+    error: (message, meta) => console.error('[satim]', message, meta),
+  },
+});
+```
+
+Loggers such as [pino](https://getpino.io/) take the metadata object first, so wrap their methods:
+
+```ts nocheck
+import pino from 'pino';
+const log = pino();
+
+const logger = {
+  info: (msg: string, meta?: Record<string, unknown>) => log.info(meta, msg),
+  warn: (msg: string, meta?: Record<string, unknown>) => log.warn(meta, msg),
+  error: (msg: string, meta?: Record<string, unknown>) => log.error(meta, msg),
+};
+```
+
+## Events
+
+| Level | Message | Metadata |
+| ----- | ------- | -------- |
+| `debug` | `SATIM request started` | `endpoint`, `operation`, `requestId` |
+| `info` | `SATIM request completed` | `endpoint`, `status`, `durationMs`, `requestId`, `operation` |
+| `warn` | `Retrying SATIM request` | `endpoint`, `attempt`, `delayMs`, `requestId`, `operation` |
+| `warn` | `SATIM request timed out` | `endpoint`, `durationMs`, `requestId`, `operation` |
+| `warn` | `SATIM rate limited` | `endpoint`, `status`, `durationMs`, `requestId`, `operation` |
+| `warn` | `verifySsl: false is deprecated and ignored. ...` | – |
+| `error` | `SATIM unauthorized` | `endpoint`, `status`, `durationMs`, `requestId`, `operation` |
+| `error` | `SATIM HTTP error` | same |
+| `error` | `SATIM invalid JSON response` | same |
+| `error` | `SATIM network error` | `endpoint`, `durationMs`, `requestId`, `operation` |
+
+`operation` is omitted when unknown. `requestId` (for example `satim_...`) is the same value you find
+on the thrown error's `requestId`, so you can join log lines to the failure.
+
+## What is never logged
+
+The logger receives only the fields above. The SDK never passes:
+
+- your username, password or terminal ID,
+- request bodies (amounts, order numbers, URLs, `additionalParams`),
+- response bodies (card details, cardholder names).
+
+If you log thrown errors, use `JSON.stringify(err)` or `err.toJSON()`: it omits `raw` and `cause`. Be
+careful with `err.raw` and `status.raw` yourself, since they hold SATIM's full response, which can
+include masked card numbers and cardholder names.
+
+## Correlating with your own logs
+
+```ts
+import { SDKError } from 'satim-node-sdk';
+
+try {
+  await satim.getOrderStatus({ orderId });
+} catch (err) {
+  if (err instanceof SDKError) {
+    console.error('payment status failed', { requestId: err.requestId, code: err.code });
+  }
+  throw err;
+}
+```

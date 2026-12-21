@@ -1,0 +1,79 @@
+---
+title: Common errors
+description: Every error message the SDK throws, what causes it and how to fix it, grouped by error class.
+---
+
+Search this page for the message you see (Ctrl/⌘ F). Placeholders such as `<value>` stand for the
+actual value in the message.
+
+## Configuration errors
+
+Thrown by `new Satim(...)` as [`SatimConfigError`](/api/errors/#satimconfigerror).
+
+| Message | Cause | Fix |
+| ------- | ----- | --- |
+| `"username" is required in SatimConfig` | Empty or whitespace-only `username` (also `password`, `terminalId`) | The environment variable is probably not loaded. Check how you load `.env` and the variable name |
+| `"timeout" must be a positive integer (milliseconds)` | `timeout` is `0`, negative, fractional or not a number | Pass whole milliseconds, e.g. `20000` |
+| `"timeouts.<key>" must be a positive integer (milliseconds)` | Same, for a per-operation timeout | Same |
+| `Invalid baseUrl: "<url>"` | `baseUrl` cannot be parsed | Use a full URL including `https://` |
+| `HTTPS is required for SATIM API URLs. Received: "<url>". ...` | `http://` `baseUrl` (code `SSL_REQUIRED`) | Use `https://`, or set `allowInsecureHttp: true` for a local mock only |
+| `Unsupported URL protocol "<protocol>" in baseUrl. ...` | e.g. `ftp:` (code `SSL_REQUIRED`) | Use `https://` |
+
+## Validation errors
+
+Thrown by any method before a request is sent, as
+[`SatimValidationError`](/api/errors/#satimvalidationerror). `err.field` names the input.
+
+| Message | Cause | Fix |
+| ------- | ----- | --- |
+| `"orderNumber" must be a non-empty string` | Missing or blank `orderNumber` | Always generate one |
+| `"orderId" must be a non-empty string` | Missing `orderId`, often from a redirect without query string | Validate the query parameter first |
+| `"amount" must be a positive integer (centimes), got: <value>` | Amount in dinars, a float, `0` or `NaN` | Convert with `DZDToCentimes()` |
+| `"returnUrl" must be a valid URL, got: "<value>"` | Relative path or missing scheme | Use an absolute URL such as `https://shop.example.dz/payment/return` |
+| `"failUrl" must be a valid URL, got: "<value>"` | Same, for `failUrl` | Same |
+| `Dangerous key "<key>" is not allowed in user-provided parameters` | `__proto__`, `constructor` or `prototype` in `additionalParams` | Rename the key; never spread untrusted input into it |
+| `"additionalParams.<key>" must be a string` | A non-string value | Convert with `String()` |
+| `Expected a plain object at "<path>", got <type>` | Class instance, `Date`, `null` | Pass a plain object |
+| `Symbol keys are not allowed at "<path>"` | A symbol key | Use string keys |
+| `Nested arrays are not allowed at "<path>"` | Array inside an array (sanitizer) | Flatten the data |
+| `Object nesting exceeds maximum depth at "<path>"` | Deeper than 10 levels (sanitizer) | Flatten the data |
+
+## Network errors
+
+Thrown as [`SatimNetworkError`](/api/errors/#satimnetworkerror). Check `err.code` and `err.status`.
+
+| Message | `code` | Likely cause | What to do |
+| ------- | ------ | ------------ | ---------- |
+| `SATIM request timed out after <ms>ms` | `TIMEOUT` | Slow gateway, network issue, or your `AbortSignal` | Check the order status before retrying; consider a longer timeout |
+| `SATIM HTTP 401: unauthorized` / `403` | `UNAUTHORIZED` | Wrong credentials, wrong environment (sandbox credentials on production or vice versa), or your server IP is not allowed by SATIM | Check credentials and `sandbox`; ask SATIM about IP allow-listing |
+| `SATIM HTTP 429: rate limited` | `RATE_LIMIT` | Too many requests | Back off; enable [retries](/configuration/timeouts-and-retries/) |
+| `SATIM HTTP <status>: <text>` | `NETWORK_ERROR` | 5xx from SATIM, or a 4xx such as 404 from a wrong `baseUrl` | 5xx: retry later. 404: check `baseUrl` |
+| `SATIM returned a malformed JSON response` | `INVALID_RESPONSE` | An HTML error or maintenance page, or a proxy in between | Check `baseUrl` and proxies; inspect `err.cause` server-side |
+| `Unexpected network error: <reason>` | `NETWORK_ERROR` | DNS failure, connection refused or reset, TLS error | Check outbound connectivity and DNS from your server |
+
+## API errors
+
+Thrown by `registerOrder()` and `getOrderStatus()` as [`SatimApiError`](/api/errors/#satimapierror),
+with the message `SATIM API error [<code>]: <SATIM message>`.
+
+| Situation | What you see | Fix |
+| --------- | ------------ | --- |
+| Order number already used | Non-zero `apiErrorCode` with SATIM's message | Generate a new `orderNumber` per attempt |
+| Credentials refused by SATIM | `code: 'UNAUTHORIZED'`, `apiErrorCode` `5` or `401` | Check username, password, terminal ID and environment |
+| Success without `orderId`/`formUrl` | `apiErrorCode: -1`, `SATIM did not return orderId or formUrl` | Rare; log `requestId` and contact SATIM |
+| Unknown `orderId` in a status check | Non-zero `apiErrorCode` | Check you stored SATIM's `orderId`, not your `orderNumber` |
+
+The meaning of each SATIM `errorCode` is defined by SATIM. `getLocalizedMessage()` is for
+**action codes**, not error codes.
+
+## Not errors, but surprising
+
+| Symptom | Explanation |
+| ------- | ----------- |
+| `refundOrder()` resolved but nothing was refunded | It returned `{ success: false }`. Check `success` |
+| Status is `REGISTERED` right after the customer returns | The redirect race. Check again after a short delay |
+| `isPaymentSuccessful()` is `true` but no money arrived | The order is `PRE_AUTHORIZED`; capture with `confirmOrder()` |
+| `getLocalizedMessage()` returns `Unknown Error / خطأ غير معروف` | No translation for that code. See [Action codes](/api/action-codes/) |
+| Mocked `fetch` is ignored in tests | Install the mock before constructing `Satim`. See [Testing](/guides/testing/) |
+| `verifySsl: false` has no effect | Deprecated since 1.2.0 and ignored |
+| No logs from the SDK | It never logs to the console; pass a `logger` |

@@ -1,0 +1,137 @@
+---
+title: NestJS
+description: Wrap the Satim client in a NestJS module and service, inject it into a controller, and map SDK errors to HTTP exceptions.
+---
+
+A NestJS integration: one provider for the client (so it is created once), a service with your
+payment logic, and error mapping to Nest's HTTP exceptions.
+
+```bash
+npm install satim-node-sdk
+```
+
+## Module and client provider
+
+```ts title="satim.module.ts"
+import { Module } from '@nestjs/common';
+import { Satim } from 'satim-node-sdk';
+import { PaymentsService } from './payments.service';
+import { PaymentsController } from './payments.controller';
+
+export const SATIM_CLIENT = Symbol('SATIM_CLIENT');
+
+@Module({
+  providers: [
+    {
+      provide: SATIM_CLIENT,
+      useFactory: () =>
+        new Satim({
+          username: process.env.SATIM_USERNAME ?? '',
+          password: process.env.SATIM_PASSWORD ?? '',
+          terminalId: process.env.SATIM_TERMINAL_ID ?? '',
+          sandbox: process.env.SATIM_ENV !== 'production',
+        }),
+    },
+    PaymentsService,
+  ],
+  controllers: [PaymentsController],
+  exports: [PaymentsService],
+})
+export class SatimModule {}
+```
+
+If you use `@nestjs/config`, inject `ConfigService` into the factory instead of reading `process.env`.
+
+## Service
+
+```ts title="payments.service.ts"
+import {
+  BadRequestException,
+  GatewayTimeoutException,
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  Satim,
+  SatimApiError,
+  SatimNetworkError,
+  SatimValidationError,
+  SDKErrorCode,
+  type OrderStatusResponse,
+} from 'satim-node-sdk';
+import { SATIM_CLIENT } from './satim.module';
+
+@Injectable()
+export class PaymentsService {
+  constructor(@Inject(SATIM_CLIENT) private readonly satim: Satim) {}
+
+  async start(orderNumber: string, amountCentimes: number) {
+    try {
+      return await this.satim.registerOrder({
+        orderNumber,
+        amount: amountCentimes,
+        returnUrl: `${process.env.APP_URL}/payments/return`,
+        description: `Order ${orderNumber}`,
+      });
+    } catch (err) {
+      this.rethrow(err);
+    }
+  }
+
+  async verify(orderId: string): Promise<{ paid: boolean; status: OrderStatusResponse }> {
+    try {
+      const status = await this.satim.getOrderStatus({ orderId });
+      return { paid: this.satim.isPaymentSuccessful(status), status };
+    } catch (err) {
+      this.rethrow(err);
+    }
+  }
+
+  private rethrow(err: unknown): never {
+    if (err instanceof SatimValidationError) {
+      throw new BadRequestException(`Invalid ${err.field ?? 'input'}`);
+    }
+    if (err instanceof SatimApiError) {
+      if (err.code === SDKErrorCode.UNAUTHORIZED) {
+        throw new ServiceUnavailableException('Payments are temporarily unavailable');
+      }
+      throw new UnprocessableEntityException('Payment could not be processed');
+    }
+    if (err instanceof SatimNetworkError) {
+      if (err.code === SDKErrorCode.TIMEOUT) throw new GatewayTimeoutException();
+      throw new ServiceUnavailableException('Payment gateway unavailable');
+    }
+    throw err;
+  }
+}
+```
+
+## Controller
+
+```ts title="payments.controller.ts"
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { PaymentsService } from './payments.service';
+
+@Controller('payments')
+export class PaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Post()
+  async create(@Body() body: { orderNumber: string; amountCentimes: number }) {
+    const { formUrl } = await this.payments.start(body.orderNumber, body.amountCentimes);
+    return { formUrl };
+  }
+
+  @Get('return')
+  async handleReturn(@Query('orderId') orderId: string) {
+    const { paid, status } = await this.payments.verify(orderId);
+    // look up your order by orderId, compare status.amount, update it idempotently
+    return { paid, orderNumber: status.orderNumber };
+  }
+}
+```
+
+In production, look the order up in your database and compute amounts server-side, exactly as in
+[Accept a payment](/guides/accept-a-payment/); the controller above keeps only the SDK-specific parts.

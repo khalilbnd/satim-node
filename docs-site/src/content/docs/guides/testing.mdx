@@ -1,0 +1,132 @@
+---
+title: Testing
+description: Test your SATIM integration without real payments - mock fetch, run a local mock server, or use the SATIM sandbox.
+---
+
+There are three levels of testing. Use the first two in automated tests and keep real gateway calls
+(even to the sandbox) out of CI.
+
+| Level | Network | Speed | Use for |
+| ----- | ------- | ----- | ------- |
+| Mock `fetch` | None | Fast | Unit tests of your payment logic |
+| Local mock server | Localhost | Fast | Integration tests of your HTTP layer |
+| SATIM sandbox | Internet | Slow | Manual end-to-end checks with test cards |
+
+<Callout type="danger">
+  Never use production credentials in tests. A production `registerOrder()` creates a real order.
+</Callout>
+
+## Mock fetch
+
+The SDK uses the global `fetch`. It captures `fetch` **when the client is constructed**, so install
+your mock first and create the `Satim` instance afterwards (for example inside each test). Spying on
+`fetch` after construction has no effect, and the test would hit the network. This example uses Jest;
+the idea is the same with Vitest or `node:test`.
+
+```ts nocheck
+import { Satim, OrderStatus } from 'satim-node-sdk';
+
+const fetchMock = jest.fn<Promise<Response>, Parameters<typeof fetch>>();
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function createClient(): Satim {
+  return new Satim({
+    username: 'test-user',
+    password: 'test-password',
+    terminalId: 'test-terminal',
+    sandbox: true,
+  });
+}
+
+const realFetch = globalThis.fetch;
+beforeEach(() => {
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock as unknown as typeof fetch; // before createClient()
+});
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
+
+test('registers an order', async () => {
+  fetchMock.mockResolvedValue(
+    jsonResponse({ errorCode: '0', orderId: 'abc-123', formUrl: 'https://test.satim.dz/payment/merchants/x' })
+  );
+  const satim = createClient();
+
+  const result = await satim.registerOrder({
+    orderNumber: 'ORD-1',
+    amount: 1000,
+    returnUrl: 'https://shop.example.dz/return',
+  });
+
+  expect(result.orderId).toBe('abc-123');
+  const [url, init] = fetchMock.mock.calls[0]!;
+  expect(String(url)).toBe('https://test.satim.dz/payment/rest/register.do');
+  expect(String(init?.body)).toContain('amount=1000');
+});
+
+test('detects a paid order', async () => {
+  fetchMock.mockResolvedValue(
+    jsonResponse({ errorCode: '0', orderStatus: 2, orderNumber: 'ORD-1', amount: 1000, actionCode: 0 })
+  );
+  const satim = createClient();
+
+  const status = await satim.getOrderStatus({ orderId: 'abc-123' });
+  expect(status.orderStatus).toBe(OrderStatus.AUTHORIZED);
+  expect(satim.isPaymentSuccessful(status)).toBe(true);
+});
+```
+
+Simulate failures the same way:
+
+| Mock | Expect |
+| ---- | ------ |
+| `jsonResponse({ errorCode: '1', errorMessage: 'Duplicate' })` on register | `SatimApiError`, `apiErrorCode: 1`, code `API_ERROR` |
+| `jsonResponse({}, 500)` | `SatimNetworkError`, code `NETWORK_ERROR`, `status: 500` |
+| `jsonResponse({}, 401)` | `SatimNetworkError`, code `UNAUTHORIZED` |
+| `new Response('<html>', { status: 200 })` | `SatimNetworkError`, code `INVALID_RESPONSE` |
+| `mockRejectedValue(new TypeError('fetch failed'))` | `SatimNetworkError`, code `NETWORK_ERROR` |
+| `jsonResponse({ errorCode: '7' })` on refund | No throw: `{ success: false, errorCode: 7 }` |
+
+## Local mock server
+
+To exercise your real HTTP stack, point the SDK at a server on localhost. HTTP is allowed only with
+`allowInsecureHttp: true`:
+
+```ts
+import { Satim } from 'satim-node-sdk';
+
+const satim = new Satim({
+  username: 'test-user',
+  password: 'test-password',
+  terminalId: 'test-terminal',
+  baseUrl: 'http://127.0.0.1:4010',
+  allowInsecureHttp: true,
+});
+```
+
+The server must answer `POST` requests on `/register.do`, `/getOrderStatusExtended.do`,
+`/confirmOrder.do`, `/refund.do` and `/reverse.do` with JSON. Request bodies are
+`application/x-www-form-urlencoded` and include `userName`, `password` and `terminalId`.
+
+## SATIM sandbox
+
+For manual end-to-end checks, use `sandbox: true` with the **test** credentials SATIM gave you, and the
+test cards that come with them. The sandbox can be slow or unavailable at times, which is another
+reason to keep it out of CI.
+
+## Testing your own error handling
+
+Wrap the client behind an interface in your app so you can substitute a fake in unit tests:
+
+```ts
+import type { Satim } from 'satim-node-sdk';
+
+export type PaymentGateway = Pick<Satim, 'registerOrder' | 'getOrderStatus' | 'isPaymentSuccessful'>;
+```

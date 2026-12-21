@@ -1,0 +1,131 @@
+---
+title: Utilities
+description: Helper functions - centimesToDZD, DZDToCentimes, getLocalizedMessage, and the sanitizeObject / sanitizeStringRecord sanitizers.
+---
+
+```ts
+import { centimesToDZD, DZDToCentimes, getLocalizedMessage } from 'satim-node-sdk';
+```
+
+## centimesToDZD
+
+```ts nocheck
+centimesToDZD(centimes: number): number
+```
+
+Converts centimes to dinars for display: `centimes / 100`. No rounding or validation.
+
+```ts
+import { centimesToDZD } from 'satim-node-sdk';
+
+centimesToDZD(450000); // 4500
+centimesToDZD(199); // 1.99
+```
+
+## DZDToCentimes
+
+```ts nocheck
+DZDToCentimes(dzd: number): number
+```
+
+Converts dinars to centimes for API calls: `Math.round(dzd * 100)`. Rounding absorbs floating-point
+noise such as `19.99 * 100 = 1998.9999...`. It does not validate the input; the `Satim` methods reject
+amounts that are not positive integers.
+
+```ts
+import { DZDToCentimes } from 'satim-node-sdk';
+
+DZDToCentimes(4500); // 450000
+DZDToCentimes(19.99); // 1999
+DZDToCentimes(0.005); // 1 (rounded)
+```
+
+## getLocalizedMessage
+
+```ts nocheck
+getLocalizedMessage(actionCode: number, lang?: string): string
+```
+
+Returns a customer-facing message for a SATIM action code in Arabic, French or English.
+
+<ParamTable
+  rows={[
+    { name: 'actionCode', type: 'number', required: true, description: 'Usually `OrderStatusResponse.actionCode`. See [Action codes](/api/action-codes/) for the codes with translations.' },
+    { name: 'lang', type: 'string', default: "'fr'", description: 'Case-insensitive prefix match: values starting with `ar` give Arabic, `en` English, anything else French.' },
+  ]}
+/>
+
+For a code without a translation it returns `Unknown Error / خطأ غير معروف`, whatever the language.
+
+```ts
+import { getLocalizedMessage } from 'satim-node-sdk';
+
+getLocalizedMessage(116, 'ar'); // رصيد البطاقة غير كافٍ
+getLocalizedMessage(116, 'en-US'); // Insufficient card balance
+getLocalizedMessage(116); // Solde insuffisant
+getLocalizedMessage(999, 'en'); // Unknown Error / خطأ غير معروف
+```
+
+See [Localization](/guides/localization/).
+
+## Advanced: sanitizers
+
+The two functions below are exported but marked `@internal` in the source: the SDK uses them to clean
+`additionalParams`, and they are available to advanced consumers and tests. Their signatures may change
+in a minor release; prefer passing data to `registerOrder()` and letting it sanitize.
+
+## sanitizeObject
+
+```ts nocheck
+sanitizeObject<T extends Record<string, unknown>>(
+  input: T,
+  options?: { maxDepth?: number; path?: string }
+): Record<string, unknown>
+```
+
+Recursively copies an untrusted plain object into a new object with a `null` prototype. It never
+mutates or merges into an existing object.
+
+<ParamTable
+  rows={[
+    { name: 'input', type: 'Record<string, unknown>', required: true, description: 'A plain object (`{}` literal or `Object.create(null)`).' },
+    { name: 'options.maxDepth', type: 'number', default: '10', description: 'Maximum nesting depth.' },
+    { name: 'options.path', type: 'string', default: "'root'", description: 'Path used in error messages.' },
+  ]}
+/>
+
+Throws [`SatimValidationError`](/api/errors/#satimvalidationerror) when it meets:
+
+- a key named `__proto__`, `constructor` or `prototype` (`field` is the key),
+- a symbol key,
+- a value that is not a plain object where one is expected (class instances, `Date`, `null` at the
+  top level),
+- an array nested directly in an array,
+- nesting deeper than `maxDepth`.
+
+Arrays of primitives and arrays of plain objects are allowed.
+
+## sanitizeStringRecord
+
+```ts nocheck
+sanitizeStringRecord(
+  input: Record<string, string> | undefined,
+  fieldName?: string // default 'additionalParams'
+): Record<string, string> | undefined
+```
+
+Runs `sanitizeObject()` and then requires every value to be a string. Returns `undefined` for
+`undefined` input. This is what `registerOrder()` applies to `additionalParams` before sending it as
+`jsonParams`.
+
+```ts
+import { sanitizeStringRecord, SatimValidationError } from 'satim-node-sdk';
+
+sanitizeStringRecord({ channel: 'web' }); // { channel: 'web' }
+
+try {
+  sanitizeStringRecord(JSON.parse('{"__proto__": {"admin": "true"}}'));
+} catch (err) {
+  console.log(err instanceof SatimValidationError); // true
+}
+```
