@@ -36,12 +36,24 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            .github/release/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
+      # semantic-release and its plugins live in their own package so that CI and
+      # contributors never install release-only tooling (see docs/CI_RELEASE.md).
+      - name: Install release tooling
+        run: npm ci --prefix .github/release --ignore-scripts
+
       - name: Build
         run: npm run build
+
+      # Attached to the GitHub release by @semantic-release/github (.releaserc.json).
+      - name: Generate SBOM
+        run: npm run sbom
 
       - name: Release
         env:
@@ -50,4 +62,4 @@ jobs:
           # permission above); no long-lived npm token is stored in the repo.
           # Provenance attestations are generated automatically.
           NPM_CONFIG_PROVENANCE: true
-        run: npx semantic-release
+        run: .github/release/node_modules/.bin/semantic-release

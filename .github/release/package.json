@@ -1,0 +1,15 @@
+{
+  "name": "satim-node-sdk-release-tooling",
+  "private": true,
+  "description": "semantic-release and its plugins, installed only by .github/workflows/release.yml. Kept out of the root package so CI and contributors never install release-only tooling.",
+  "engines": {
+    "node": "^22.22.2 || >=24.15"
+  },
+  "devDependencies": {
+    "@semantic-release/changelog": "^7.0.0",
+    "@semantic-release/git": "^11.0.1",
+    "@semantic-release/github": "^12.0.11",
+    "@semantic-release/npm": "^13.2.0",
+    "semantic-release": "^25.0.9"
+  }
+}

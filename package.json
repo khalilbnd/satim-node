@@ -34,8 +34,7 @@
     "docs": "typedoc",
     "sbom": "cyclonedx-npm --output-file sbom.cdx.json",
     "prepare": "husky",
-    "prepublishOnly": "npm run lint && npm run typecheck && npm run test:coverage && npm run build",
-    "semantic-release": "semantic-release"
+    "prepublishOnly": "npm run lint && npm run typecheck && npm run test:coverage && npm run build"
   },
   "keywords": [
     "satim",
@@ -63,10 +62,6 @@
     "@commitlint/config-conventional": "^19.6.0",
     "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@eslint/js": "^9.17.0",
-    "@semantic-release/changelog": "^7.0.0",
-    "@semantic-release/git": "^11.0.1",
-    "@semantic-release/github": "^12.0.0",
-    "@semantic-release/npm": "^13.1.5",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.10.0",
     "eslint": "^9.17.0",
@@ -76,7 +71,6 @@
     "lint-staged": "^15.2.11",
     "prettier": "^3.4.2",
     "rimraf": "^6.0.1",
-    "semantic-release": "^25.0.8",
     "ts-jest": "^29.4.11",
     "typedoc": "^0.28.20",
     "typescript": "^5.7.2",
